@@ -83,27 +83,19 @@ function warning(seconds: number) {
   }
 }
 
-/** Loud rising and falling siren, for volunteers. */
-function siren(seconds: number) {
+/** A soft two-note bell ("ding-dong"), twice, for volunteers: noticeable without being alarming. */
+function chime(seconds: number) {
   const c = ctx!
-  if (!master) return
   const t0 = c.currentTime + 0.05
-  const osc = c.createOscillator()
-  const gain = c.createGain()
-  osc.type = 'sawtooth'
-  gain.gain.setValueAtTime(0.0001, t0)
-  gain.gain.exponentialRampToValueAtTime(0.45, t0 + 0.1)
-  gain.gain.setValueAtTime(0.45, t0 + seconds - 0.2)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + seconds)
-  const step = 0.75
-  osc.frequency.setValueAtTime(600, t0)
-  for (let t = 0, up = true; t < seconds; t += step, up = !up) {
-    osc.frequency.linearRampToValueAtTime(up ? 1250 : 600, t0 + t + step)
+  const rounds = Math.max(1, Math.min(3, Math.floor(seconds / 1.8)))
+  for (let r = 0; r < rounds; r++) {
+    const at = t0 + r * 1.8
+    // each note: a clear tone plus a quiet octave shimmer, ringing out slowly
+    tone(783.99, at, 1.5, 'sine', 0.3)
+    tone(1567.98, at, 0.9, 'sine', 0.06)
+    tone(587.33, at + 0.55, 1.7, 'sine', 0.3)
+    tone(1174.66, at + 0.55, 1, 'sine', 0.06)
   }
-  osc.connect(gain)
-  gain.connect(master)
-  osc.start(t0)
-  osc.stop(t0 + seconds + 0.1)
 }
 
 export function playMood(mood: Mood, seconds = 4.5) {
@@ -118,9 +110,9 @@ export function playMood(mood: Mood, seconds = 4.5) {
   else void c.resume().then(run).catch(() => undefined)
 }
 
-export function playSiren(seconds = 5) {
+export function playChime(seconds = 3.6) {
   const c = ensure()
   if (!c) return
-  if (c.state === 'running') siren(seconds)
-  else void c.resume().then(() => siren(seconds)).catch(() => undefined)
+  if (c.state === 'running') chime(seconds)
+  else void c.resume().then(() => chime(seconds)).catch(() => undefined)
 }

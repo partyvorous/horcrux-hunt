@@ -7,7 +7,7 @@ import { useCountdown } from '../../lib/useCountdown'
 export function FrozenPortal({ open, until, onDone }: { open: boolean; until: string | null; onDone: () => void }) {
   const { label, secondsLeft } = useCountdown(until, onDone)
   return (
-    <Modal open={open} blocking title="Your team is frozen">
+    <Modal open={open} blocking reserveBottom title="Your team is frozen">
       <div className="space-y-3 text-center">
         <SnowIcon width={44} height={44} className="mx-auto text-slate-blue" />
         {until ? (

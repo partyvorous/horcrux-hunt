@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { playMood, playSiren } from './sound'
+import { playChime, playMood } from './sound'
 import type { AppNotification } from './types'
 
 export interface Toast extends AppNotification {
@@ -9,9 +9,9 @@ export interface Toast extends AppNotification {
 interface Options {
   /** localStorage key that remembers the last notification id already announced */
   storageKey: string
-  /** kinds that should ring the siren instead of the mood tone */
-  sirenKinds?: string[]
-  sirenSeconds?: number
+  /** kinds that should ring the bell instead of the mood tone */
+  chimeKinds?: string[]
+  chimeSeconds?: number
   moodSeconds?: number
 }
 
@@ -20,7 +20,7 @@ interface Options {
  * that arrived since the last visit. History present on first load is never replayed.
  */
 export function useNotificationFeed(items: AppNotification[] | undefined, opts: Options) {
-  const { storageKey, sirenKinds = [], sirenSeconds = 5, moodSeconds = 4.5 } = opts
+  const { storageKey, chimeKinds = [], chimeSeconds = 3.6, moodSeconds = 4.5 } = opts
   const [toasts, setToasts] = useState<Toast[]>([])
   const primed = useRef(false)
 
@@ -43,8 +43,8 @@ export function useNotificationFeed(items: AppNotification[] | undefined, opts: 
     setToasts((cur) => [...cur, ...fresh.map((n) => ({ ...n, key: `${n.id}` }))].slice(-6))
 
     const latest = fresh[fresh.length - 1]
-    const siren = fresh.find((n) => sirenKinds.includes(n.kind))
-    if (siren) playSiren(sirenSeconds)
+    const chimed = fresh.find((n) => chimeKinds.includes(n.kind))
+    if (chimed) playChime(chimeSeconds)
     else playMood(latest.mood, moodSeconds)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, storageKey])

@@ -13,7 +13,7 @@ Stack: React + Vite + TypeScript + Tailwind v4, Supabase (Postgres, Realtime, Au
 ## Setup
 
 1. **Create a Supabase project.** For the event itself use the Pro plan, because free projects pause when idle.
-2. **Run the migrations** in `supabase/migrations/` in order (`0001` → `0019`) in the SQL editor.
+2. **Run the migrations** in `supabase/migrations/` in order (`0001` → `0022`) in the SQL editor.
 3. **Realtime:** Project Settings → Realtime → enable **Allow public access**. The app only broadcasts empty "something changed" pings, so no data leaks. If broadcasts fail, every screen still polls every 10 to 20 seconds.
 4. **Admins:** Authentication → turn **off** "Allow new users to sign up", then add each control-room user by hand (email + password). Any signed-in user is a full admin.
 5. **Env:** `cp .env.example .env` and fill in the project URL and the public key (`VITE_SUPABASE_PUBLISHABLE_KEY`, or the older `VITE_SUPABASE_ANON_KEY`).
@@ -81,6 +81,22 @@ One shared visual language across the player, volunteer, admin, auction and map 
 ## Death Eaters
 
 Each team has one Death Eater (a planted player). On the **Death Eaters** tab the control room lists the **tasks** and ties each one to a location, and enters the **Death Eater of every team** (leave a name empty to remove it). When a volunteer marks a stage completed at a location that has a Death Eater task, the completion box shows the task and the team's Death Eater and asks **Did the Death Eater sabotage this team?** It must be answered before the points can be awarded: **Yes** records every task tied to that location as done by that team's Death Eater (once per team and task) and sends the control room a notification; **No** records nothing. Locations without a task do not ask. The tab shows each task with where it happens and which teams' Death Eaters have done it, and, per Death Eater, the tasks completed with the location, time and the volunteer who reported it. A team with no Death Eater entered still has its sabotages recorded, shown as "No Death Eater entered". Resetting an event clears the sabotages and keeps tasks and Death Eaters; cloning an event copies the tasks and their locations (teams, and so Death Eaters, are not copied). Needs migration `0019`.
+
+## Tracking, togetherness and team status
+
+**Tracking switch.** The Control Room and Roster tabs have a **Stop tracking / Start tracking** button (also **Tracking** in Event settings). Off, no phone reports a position or pings the server, the Marauder's Map stops collecting positions, movement while frozen is no longer penalised, and every check below pauses. It is the relief valve if the server is struggling. Arrival checks (the "We have reached" button) are not tracking and keep working.
+
+**Pings.** With tracking on, each open player app pings once a minute (and when it comes back to the foreground), carrying its position when location is allowed. That is one small write per phone per minute (about 1 per second for 60 players).
+
+**Cannot reach a member.** The Roster tab shows each member as Online, Cannot be reached (silent for `Flag a silent member after` seconds, default 180), Not tracked (excused) or Tracking off. Nothing is shown to players automatically. When you want to nudge a team, press **Push notification** on that team (or **Push reminder to teams with unreachable members** at the top): a pop-up appears on that team's screens saying "Ask your team to please log back in to the application, else your team might get blocked", with a bell, listing any teammate who cannot be tracked next to a **Has a problem** button. That button offers the reasons (phone battery died, internet exhausted for the day, phone lost or broken, medical or emergency, other); choosing one stops tracking that person and leaves them out of togetherness checks, and **Track again** on the Roster tab undoes it. The pop-up shows once per push, and not at all for a push older than 30 minutes. A team is never put on hold automatically: only you do that, from the Roster tab. Phones in a pocket with the screen off stop pinging, which looks the same as a dead phone, so raise `Flag a silent member after` if teams will lock their screens.
+
+**Togetherness.** Every `Check every` seconds (default 600, 0 = only on request) the system asks every phone of a team for a fresh fix; 20 seconds later it groups the members who answered, treating anyone within `Together within` metres (default 100) of a teammate as together (so a chain counts). One group means together. Several groups mean the team is split: the control room gets a notification (repeated at most every 10 minutes while it lasts) and the Roster shows who is with whom. Members who did not answer are listed as "No answer"; excused members are left out. Every teammate sees the outcome ("Your whole team is together: A, B, C" or the groups) for 30 seconds. The control room can run a check on demand per team or for every team on the Roster tab. While a check runs, a figure peeps out from behind a curtain at the top right of the player screen, and goes back behind it afterwards.
+
+**Roster tab.** Every team with everyone who has joined (name, number, status and when they were last heard from), whether the team is together, and whether it may play. **Put on hold** needs a reason, which the team sees on a screen that blocks everything, powers included; **Activate** reopens it. **Hold all teams** and **Start the hunt (activate all)** do it for every team at once, so you can verify who has logged in before the hunt starts. New teams start active.
+
+**Announce tab.** One message to everyone: a pop-up (kept a little longer than usual) on every team's screen and every volunteer's screen, kept in their notifications, with a history of what was sent. Volunteers get a soft two-note bell, which also replaces the old siren for "a team is on its way".
+
+Needs migrations `0020`, `0021` and `0022`.
 
 ## The Marauder's Map
 

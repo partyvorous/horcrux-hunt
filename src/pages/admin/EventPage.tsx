@@ -285,6 +285,20 @@ function SettingsForm({
           <NumField label="Freeze: penalty cooldown (s)" value={s.freeze_cooldown_s} onChange={(n) => set('freeze_cooldown_s', n)} />
         </div>
       </div>
+      <div>
+        <div className="mb-2 text-xs font-medium uppercase tracking-wider text-parch-300">Tracking and togetherness</div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Tracking" hint="Off stops every phone from reporting. Also on the Roster tab.">
+            <Select value={s.tracking_enabled} onChange={(e) => set('tracking_enabled', Number(e.target.value))}>
+              <option value={1}>On</option>
+              <option value={0}>Off (no pings, no checks)</option>
+            </Select>
+          </Field>
+          <NumField label="Together within (m)" value={s.together_radius_m} onChange={(n) => set('together_radius_m', n)} hint="People closer than this count as together." />
+          <NumField label="Check every (s)" value={s.together_interval_s} onChange={(n) => set('together_interval_s', n)} hint="0 = only when you press the button." />
+          <NumField label="Flag a silent member after (s)" value={s.offline_after_s} onChange={(n) => set('offline_after_s', n)} hint="The whole team is told." />
+        </div>
+      </div>
       <div className="flex items-center gap-3">
         <Button loading={busy} onClick={() => void save()}>
           Save settings

@@ -7,6 +7,7 @@ import type { ClusterRow, LocationRow, StandingRow, StateRow, TeamRow, Volunteer
 import { useAction } from '../../lib/useAction'
 import { useLive } from '../../lib/useLive'
 import { ErrorLine, PageHeader, RequireEvent } from './shared'
+import { TrackingSwitch } from './TrackingSwitch'
 
 export function ControlRoom() {
   return <RequireEvent>{(event) => <Inner eventId={event.id} eventName={event.name} isLive={event.is_active} />}</RequireEvent>
@@ -68,6 +69,7 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
             {eventName} · {isLive ? 'live, updating in real time' : 'this event is not live. Make it live from the Event tab.'}
           </>
         }
+        actions={<TrackingSwitch />}
       />
       <ErrorLine message={error ?? loadError} />
 

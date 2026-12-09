@@ -609,3 +609,65 @@ textarea {
     width: 0;
   }
 }
+
+/* ------------------------------------------------------------------ the figure behind the curtain */
+.snape-window {
+  width: 2.7rem;
+  height: 3.3rem;
+  flex: none;
+  transition: filter 0.8s ease;
+}
+.snape-window[data-peek='true'] {
+  filter: drop-shadow(0 0 7px rgba(231, 185, 90, 0.7));
+}
+.snape-curtain {
+  transition: transform 1.1s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.snape-window[data-peek='false'] .snape-curtain-l,
+.snape-window[data-peek='false'] .snape-curtain-r {
+  animation: curtain-sway 7s ease-in-out infinite;
+}
+.snape-window[data-peek='true'] .snape-curtain-l {
+  transform: translateX(-17px);
+}
+.snape-window[data-peek='true'] .snape-curtain-r {
+  transform: translateX(17px);
+}
+.snape-figure {
+  transform: translateY(12px) scale(0.94);
+  transform-origin: 28px 60px;
+  transition: transform 1.1s cubic-bezier(0.22, 0.8, 0.3, 1) 0.25s;
+}
+.snape-window[data-peek='true'] .snape-figure {
+  transform: translateY(0) rotate(-3deg) scale(1);
+}
+.snape-light {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.snape-window[data-peek='true'] .snape-light {
+  opacity: 1;
+}
+.snape-window[data-peek='true'] .snape-eyes {
+  animation: snape-glance 2.4s ease-in-out infinite;
+}
+@keyframes snape-glance {
+  0%, 100% { transform: translateX(-1.1px); }
+  50% { transform: translateX(1.1px); }
+}
+@keyframes curtain-sway {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-0.7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snape-curtain,
+  .snape-figure,
+  .snape-light {
+    transition: none;
+  }
+  .snape-window .snape-eyes,
+  .snape-window .snape-curtain-l,
+  .snape-window .snape-curtain-r {
+    animation: none !important;
+  }
+}

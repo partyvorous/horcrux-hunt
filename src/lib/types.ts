@@ -30,6 +30,14 @@ export interface EventSettings {
   freeze_duration_s: number
   /** the part of Bengaluru the Marauder's Map shows; unset means the whole city */
   map_area?: MapArea | null
+  /** 1 = phones ping, report positions and are checked for togetherness; 0 = no tracking at all */
+  tracking_enabled: number
+  /** members within this distance of each other count as together */
+  together_radius_m: number
+  /** how often the system checks that a team is together (0 = only when the control room asks) */
+  together_interval_s: number
+  /** a member silent this long is flagged to their team */
+  offline_after_s: number
 }
 
 export const DEFAULT_SETTINGS: EventSettings = {
@@ -46,6 +54,10 @@ export const DEFAULT_SETTINGS: EventSettings = {
   freeze_radius_m: 40,
   freeze_cooldown_s: 120,
   freeze_duration_s: 600,
+  tracking_enabled: 1,
+  together_radius_m: 100,
+  together_interval_s: 600,
+  offline_after_s: 180,
 }
 
 // ---------------------------------------------------------------- player
@@ -132,6 +144,9 @@ export interface PlayerState {
     /** set for a timed (power) freeze, null for an admin freeze that has no end */
     freeze_until: string | null
     points: number
+    /** false while the control room has the team on hold; the reason is shown to the team */
+    active: boolean
+    inactive_reason: string
   }
   event: { id: string; name: string; is_active: boolean; settings: EventSettings }
   cluster: { id: string; name: string; position: number } | null
@@ -143,7 +158,79 @@ export interface PlayerState {
   reach: ReachInfo | null
   /** freezes this team has cast that are still pending or running */
   freezes: { id: string; target: string; status: 'pending' | 'active'; ends_at: string | null }[]
+  tracking: TrackingInfo
   notifications: AppNotification[]
+}
+
+/** What a team's screen knows about tracking and togetherness. */
+export interface TrackingInfo {
+  enabled: boolean
+  /** changes each time a togetherness check starts: phones answer with a fresh fix */
+  request_id?: string | null
+  /** a check is under way: the avatar peeps out */
+  checking?: boolean
+  state?: 'unknown' | 'together' | 'apart'
+  detail?: TogetherDetail | null
+  checked_at?: string | null
+  /** the latest "please log back in" reminder pushed by the control room */
+  nudge?: { id: string; at: string } | null
+  /** members who cannot be tracked right now, with the time left before the team is put on hold */
+  problems?: { id: string; name: string; silent_s: number }[]
+  excused?: { id: string; name: string; reason: string }[]
+}
+
+export interface TogetherDetail {
+  /** each inner list is a set of people standing together */
+  groups: string[][]
+  /** members who did not answer the check */
+  silent: string[]
+  excused: string[]
+  radius_m: number
+}
+
+/** The reasons offered when a teammate cannot be tracked. */
+export const EXCUSES = [
+  'Phone battery died',
+  'Internet exhausted for the day',
+  'Phone lost or broken',
+  'Medical or emergency',
+  'Other',
+] as const
+
+// ---------------------------------------------------------------- roster (control room)
+export interface RosterMember {
+  id: string
+  name: string
+  phone: string
+  joined_at: string
+  last_ping_at: string | null
+  last_fix_at: string | null
+  excuse: string | null
+  status: 'online' | 'offline' | 'waiting' | 'excused' | 'untracked'
+}
+export interface RosterTeam {
+  id: string
+  name: string
+  active: boolean
+  inactive_reason: string
+  together_state: 'unknown' | 'together' | 'apart'
+  together_detail: TogetherDetail | null
+  together_checked_at: string | null
+  together_request_at: string | null
+  checking: boolean
+  members: RosterMember[]
+}
+export interface Roster {
+  tracking: boolean
+  server_time: string
+  teams: RosterTeam[]
+}
+export interface AnnouncementRow {
+  id: string
+  event_id: string
+  title: string
+  body: string
+  created_at: string
 }
 
 export interface RankRow {

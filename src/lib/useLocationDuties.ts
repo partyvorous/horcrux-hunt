@@ -12,7 +12,9 @@ import type { PlayerState } from './types'
 export function useLocationDuties(token: string, state: PlayerState | undefined) {
   const answered = useRef<string | null>(null)
   const checkId = state?.reach?.status === 'pending' ? state.reach.check_id : null
-  const frozen = state?.team.frozen ?? false
+  // while tracking is switched off in the control room, no movement is reported
+  const trackingOn = state?.tracking?.enabled ?? true
+  const frozen = (state?.team.frozen ?? false) && trackingOn
 
   useEffect(() => {
     if (!checkId || answered.current === checkId) return

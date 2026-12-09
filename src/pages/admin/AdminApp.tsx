@@ -9,6 +9,7 @@ import { useLive } from '../../lib/useLive'
 import { useNotificationFeed } from '../../lib/useNotificationFeed'
 import { useAdmin } from './AdminContext'
 import { AdminGate } from './AdminGate'
+import { AnnouncementsPage } from './AnnouncementsPage'
 import { AuctionPage } from './AuctionPage'
 import { ControlRoom } from './ControlRoom'
 import { DeathEatersPage } from './DeathEatersPage'
@@ -17,6 +18,7 @@ import { HuntPage } from './HuntPage'
 import { MapPage } from './MapPage'
 import { PointsPage } from './PointsPage'
 import { PowersPage } from './PowersPage'
+import { RosterPage } from './RosterPage'
 import { TeamsPage } from './TeamsPage'
 import { VolunteersPage } from './VolunteersPage'
 
@@ -28,11 +30,13 @@ const NAV = [
   { to: '/admin', label: 'Control Room', end: true },
   { to: '/admin/event', label: 'Event' },
   { to: '/admin/teams', label: 'Teams' },
+  { to: '/admin/roster', label: 'Roster' },
   { to: '/admin/hunt', label: 'Hunt' },
   { to: '/admin/volunteers', label: 'Volunteers' },
   { to: '/admin/powers', label: 'Powers' },
   { to: '/admin/auction', label: 'Auction' },
   { to: '/admin/death-eaters', label: 'Death Eaters' },
+  { to: '/admin/announcements', label: 'Announce' },
   { to: '/admin/points', label: 'Points' },
   { to: '/admin/map', label: 'Map' },
 ]
@@ -158,6 +162,8 @@ function Shell({ email }: { email: string }) {
             <Route path="powers" element={<PowersPage />} />
             <Route path="auction" element={<AuctionPage />} />
             <Route path="death-eaters" element={<DeathEatersPage />} />
+            <Route path="roster" element={<RosterPage />} />
+            <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="points" element={<PointsPage />} />
             <Route path="map" element={<MapPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />

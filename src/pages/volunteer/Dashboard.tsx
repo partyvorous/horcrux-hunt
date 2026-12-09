@@ -58,8 +58,7 @@ export function VolunteerDashboard({
 
   const { toasts, dismiss } = useNotificationFeed(state.notifications, {
     storageKey: `hunt.notified.vol.${state.volunteer.id}.${location.id}`,
-    sirenKinds: ['incoming'],
-    sirenSeconds: 5,
+    chimeKinds: ['incoming', 'announcement'],
   })
 
   async function act<T>(key: string, fn: () => Promise<T>) {
@@ -93,13 +92,7 @@ export function VolunteerDashboard({
   return (
     <div className="mx-auto min-h-screen max-w-2xl pb-24">
       <SoundBanner />
-      <ToastStack
-        toasts={toasts}
-        onDismiss={dismiss}
-        renderActions={(t) =>
-          t.kind === 'incoming' ? <Badge tone="amber">Prepare your stage</Badge> : null
-        }
-      />
+      <ToastStack toasts={toasts} onDismiss={dismiss} />
 
       <header className="sticky top-0 z-30 border-b border-gold-400/15 bg-ink-950/90 backdrop-blur">
         <div className="flex items-center justify-between gap-3 px-4 py-3">

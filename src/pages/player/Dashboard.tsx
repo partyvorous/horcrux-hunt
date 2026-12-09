@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BoltIcon, FlameIcon, MapIcon, WhatsAppIcon } from '../../components/icons'
 import { NotificationCenter } from '../../components/NotificationCenter'
+import { SnapeCurtain } from '../../components/SnapeCurtain'
 import { MapOverlay } from '../../components/MapOverlay'
 import {
   Badge,
@@ -26,6 +27,7 @@ import { useAction } from '../../lib/useAction'
 import { useLive } from '../../lib/useLive'
 import { useLocationDuties } from '../../lib/useLocationDuties'
 import { useMapReporter } from '../../lib/useMapReporter'
+import { useTrackingPing } from '../../lib/useTrackingPing'
 import { useWakeLock } from '../../lib/useWakeLock'
 import { useNotificationFeed } from '../../lib/useNotificationFeed'
 import { isSessionExpired } from '../../lib/session'
@@ -36,6 +38,7 @@ import { FrozenPortal } from './FreezeParts'
 import { PowersPanel } from './PowersPanel'
 import { SnatchFlow } from './SnatchFlow'
 import { StandingModal } from './StandingFlow'
+import { HoldPortal, TrackingNotices } from './TrackingParts'
 
 interface ConfirmState {
   title: string
@@ -78,6 +81,18 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
     if (data?.team.id) setTeamId(data.team.id)
   }, [data?.team.id])
 
+  // tapping "Going to this location now" brings the "We have reached" card into view
+  const headingRef = useRef<HTMLDivElement>(null)
+  const prevStatus = useRef<string | undefined>(undefined)
+  const statusNow = data?.active?.status
+  useEffect(() => {
+    if (statusNow === 'heading' && prevStatus.current !== 'heading') {
+      // wait a frame so the card has been drawn and the clue list has collapsed
+      requestAnimationFrame(() => headingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+    }
+    prevStatus.current = statusNow
+  }, [statusNow])
+
   useEffect(() => {
     if (isSessionExpired(loadError ?? undefined)) onLogout()
   }, [loadError, onLogout])
@@ -86,7 +101,8 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
     storageKey: `hunt.notified.${data?.member.id ?? 'anon'}`,
   })
   useLocationDuties(token, data)
-  useMapReporter(token, Boolean(data))
+  useMapReporter(token, Boolean(data) && (data?.tracking?.enabled ?? true))
+  useTrackingPing(token, data?.tracking)
   useWakeLock(Boolean(data))
 
   useEffect(() => {
@@ -332,9 +348,12 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
               {data.member.name} · Founder {team.founder_name || 'not set'}
             </div>
           </div>
-          <div className="text-right">
-            <div className="font-display text-2xl leading-none text-gold-300">{team.points}</div>
-            <div className="text-[10px] uppercase tracking-[0.2em] text-parch-500">points</div>
+          <div className="flex items-center gap-3">
+            <SnapeCurtain peeking={Boolean(data.tracking?.enabled && data.tracking.checking)} />
+            <div className="text-right">
+              <div className="font-display text-2xl leading-none text-gold-300">{team.points}</div>
+              <div className="text-[10px] uppercase tracking-[0.2em] text-parch-500">points</div>
+            </div>
           </div>
         </div>
       </header>
@@ -359,6 +378,7 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
             </Button>
           </Card>
         )}
+        {data.tracking && <TrackingNotices token={token} memberId={data.member.id} tracking={data.tracking} onChanged={refresh} />}
         {loadError && !isSessionExpired(loadError) && (
           <Notice tone="warning">Connection trouble: what you see may be out of date. Retrying…</Notice>
         )}
@@ -374,6 +394,7 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         )}
 
         {active?.status === 'heading' && (
+          <div ref={headingRef} className="scroll-mt-40">
           <Card className="space-y-3 border-gold-400/50 p-4">
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
@@ -438,6 +459,7 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
             </button>
             {active.help_requested && <Badge tone="blue">Help requested. The control room is on it.</Badge>}
           </Card>
+          </div>
         )}
 
         {/* Clues */}
@@ -477,6 +499,7 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
 
       {/* hint reveal */}
       <Modal
+        top
         open={Boolean(hintTarget)}
         onClose={() => setHintTarget(null)}
         title={hintTarget ? `Reveal Hint ${hintTarget.hint.number}?` : ''}
@@ -511,7 +534,7 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         )}
       </Modal>
 
-      {!mapOpen && (
+      {!mapOpen && team.active !== false && (
         <button
           onClick={() => setPowersOpen(true)}
           className="fixed bottom-5 right-4 z-[56] flex items-center gap-2 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-5 py-3 text-sm font-semibold text-ink-950 shadow-[0_0_28px_rgba(201,162,75,0.5)] hover:brightness-110"
@@ -575,7 +598,7 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
       {/* ---- blocking portals, highest priority first ---- */}
       <FrozenPortal open={isFrozen} until={team.freeze_until} onDone={() => void refresh()} />
 
-      <Modal open={!isFrozen && serving} blocking title={active ? `Served at ${active.label}` : undefined}>
+      <Modal open={!isFrozen && serving} blocking reserveBottom title={active ? `Served at ${active.label}` : undefined}>
         {active?.mission && revealedMission === active.location_id ? (
           <div className="space-y-3">
             <h3 className="font-display text-xl text-gold-300">{active.mission.title}</h3>
@@ -600,7 +623,7 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         )}
       </Modal>
 
-      <Modal open={!isFrozen && waiting} blocking title={active ? `Queue · ${active.label}` : undefined}>
+      <Modal open={!isFrozen && waiting} blocking reserveBottom title={active ? `Queue · ${active.label}` : undefined}>
         {active && (
           <div className="space-y-4 text-center">
             <div className="flex justify-center text-gold-300">
@@ -663,6 +686,9 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         onConfirm={() => void confirmRun()}
         onClose={() => setConfirm(null)}
       />
+
+      {/* a team on hold sees nothing else */}
+      <HoldPortal open={team.active === false} reason={team.inactive_reason} />
     </div>
   )
 }

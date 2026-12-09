@@ -260,6 +260,7 @@ export function Modal({
   blocking = false,
   wide = false,
   top = false,
+  reserveBottom = false,
 }: {
   open: boolean
   onClose?: () => void
@@ -271,6 +272,8 @@ export function Modal({
   wide?: boolean
   /** sits above blocking screens (queue, freeze, challenge), for things that must stay reachable */
   top?: boolean
+  /** on phones, stops the sheet short of the floating Powers button, which stays reachable below it */
+  reserveBottom?: boolean
 }) {
   useEffect(() => {
     if (!open) return
@@ -289,7 +292,11 @@ export function Modal({
   if (!open) return null
   return (
     <div
-      className={cx('fixed inset-0 flex items-end justify-center sm:items-center', top ? 'z-[58]' : 'z-50')}
+      className={cx(
+        'fixed inset-0 flex items-end justify-center sm:items-center',
+        top ? 'z-[58]' : 'z-50',
+        reserveBottom && 'pb-[5rem] sm:pb-0',
+      )}
       role="dialog"
       aria-modal="true"
     >
@@ -299,7 +306,8 @@ export function Modal({
       />
       <div
         className={cx(
-          'frame animate-toast-in relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-ink-850 sm:rounded-2xl',
+          'frame animate-toast-in relative flex w-full flex-col rounded-t-2xl bg-ink-850 sm:rounded-2xl',
+          reserveBottom ? 'max-h-[calc(100dvh-6rem)] sm:max-h-[92vh]' : 'max-h-[92vh]',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-md',
         )}
       >
@@ -395,7 +403,9 @@ function ToastCard({
     >
       <div className={cx('w-1.5 shrink-0', moodStyle[toast.mood].bar)} />
       <div className="min-w-0 flex-1 space-y-1 p-3.5">
-        <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-parch-500">{moodStyle[toast.mood].label}</div>
+        <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-parch-500">
+          {toast.kind === 'announcement' ? 'Announcement' : moodStyle[toast.mood].label}
+        </div>
         <div className="font-display text-base text-parch-50">{toast.title}</div>
         {toast.body && <div className="text-sm leading-snug text-parch-300">{toast.body}</div>}
         <div className="flex flex-wrap items-center gap-2 pt-1.5">
@@ -424,11 +434,14 @@ export function ToastStack({
   onDismiss,
   renderActions,
   durationMs = 8000,
+  longKinds = ['announcement'],
 }: {
   toasts: Toast[]
   onDismiss: (key: string) => void
   renderActions?: (t: Toast, dismiss: () => void) => ReactNode
   durationMs?: number
+  /** kinds that stay up longer, such as announcements from the control room */
+  longKinds?: string[]
 }) {
   if (toasts.length === 0) return null
   return (
@@ -439,7 +452,7 @@ export function ToastStack({
           <ToastCard
             key={t.key}
             toast={t}
-            ms={actions ? durationMs * 3 : durationMs}
+            ms={actions || longKinds.includes(t.kind) ? durationMs * 3 : durationMs}
             onDismiss={() => onDismiss(t.key)}
             actions={actions}
           />
