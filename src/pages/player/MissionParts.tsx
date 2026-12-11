@@ -4,7 +4,7 @@ import { RichText } from '../../components/RichText'
 import { Button, ParchmentPanel, cx } from '../../components/ui'
 import { ClockIcon } from '../../components/icons'
 import { playMood } from '../../lib/sound'
-import type { ActiveAttempt } from '../../lib/types'
+import type { ActiveAttempt, MissionStageView } from '../../lib/types'
 import { formatClock, formatDuration, useMissionClock } from '../../lib/useCountdown'
 import type { MissionClock, MissionPhase } from '../../lib/useCountdown'
 
@@ -67,6 +67,80 @@ export function MissionClockCard({ clock }: { clock: MissionClock }) {
       <p className="text-xs text-parch-500">
         {reading ? 'Your mission time starts when this reaches zero.' : 'The volunteer closes the stage when you are done.'}
       </p>
+    </div>
+  )
+}
+
+/**
+ * A staged mission as it unfolds: "Stage 2 of 4" with step dots, the stages already passed folded away
+ * (tap to read them again), and the current stage open on parchment. The server never sends later
+ * stages, so there is nothing to show beyond the current one. When the volunteer opens a new stage the
+ * card glows and scrolls into view.
+ */
+function StagedMission({ mission }: { mission: NonNullable<ActiveAttempt['mission']> }) {
+  const total = mission.stage_total ?? 0
+  const index = mission.stage_index ?? 0
+  const stages: MissionStageView[] = mission.stages ?? []
+  const passed = stages.filter((st) => st.index < index)
+  const current = stages.find((st) => st.index === index)
+  // the stage this device first saw: any later one is "new" and gets the glow
+  const [firstSeen] = useState(index)
+  const fresh = index !== firstSeen
+  const cardRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (fresh) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [fresh, index])
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3" role="group" aria-label={`Stage ${index + 1} of ${total}`}>
+        <div className="font-display text-xs uppercase tracking-[0.22em] text-gold-300">
+          Stage {index + 1} of {total}
+        </div>
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {Array.from({ length: total }, (_, i) => (
+            <span
+              key={i}
+              className={cx(
+                'h-2 rounded-full transition-all',
+                i < index ? 'w-2 bg-gold-400/60' : i === index ? 'w-5 bg-gold-300' : 'w-2 bg-ink-600',
+              )}
+            />
+          ))}
+        </div>
+      </div>
+
+      {passed.length > 0 && (
+        <ul className="space-y-1.5">
+          {passed.map((st) => (
+            <li key={st.index}>
+              <details className="rounded-md border border-ink-600 bg-ink-900/60 px-3 py-2">
+                <summary className="flex cursor-pointer items-center gap-2 text-sm text-parch-300">
+                  <span className="text-gold-300">✓</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    Stage {st.index + 1} · {st.title}
+                  </span>
+                </summary>
+                <RichText html={st.description} className="mt-2 text-sm text-parch-300" />
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {current && (
+        <div key={index} ref={cardRef} className={cx('space-y-2 rounded-xl', fresh && 'animate-stage-open')}>
+          <h4 className="font-display text-lg text-parch-50">{current.title}</h4>
+          <ParchmentPanel className="px-5 py-5">
+            {current.description.trim() === '' ? (
+              <p className="ink-text text-lg italic">Await the volunteer's word.</p>
+            ) : (
+              <RichText html={current.description} className="ink-text text-[1.3rem] leading-snug" />
+            )}
+          </ParchmentPanel>
+        </div>
+      )}
     </div>
   )
 }
@@ -137,6 +211,8 @@ export function ServingPanel({
 
   if (!mission) return null
   const revealed = timed ? Boolean(mission.started_at) : revealedLocal
+  const staged = Boolean(mission.staged) && (mission.stage_total ?? 0) > 0
+  const lastStage = (mission.stage_index ?? 0) >= (mission.stage_total ?? 1) - 1
 
   if (!revealed) {
     return (
@@ -172,12 +248,18 @@ export function ServingPanel({
     <div className="space-y-3">
       {timed && <MissionClockCard clock={clock} />}
       <h3 className="font-display text-xl text-gold-300">{mission.title}</h3>
-      <ParchmentPanel className="px-5 py-5">
-        <RichText html={mission.details ?? ''} className="ink-text text-[1.3rem] leading-snug" />
-      </ParchmentPanel>
+      {staged ? (
+        <StagedMission mission={mission} />
+      ) : (
+        <ParchmentPanel className="px-5 py-5">
+          <RichText html={mission.details ?? ''} className="ink-text text-[1.3rem] leading-snug" />
+        </ParchmentPanel>
+      )}
       <div className="rule" />
       <p className="text-xs text-parch-500">
-        Complete the challenge. The volunteer will close this stage and award your points.
+        {staged && !lastStage
+          ? 'Complete this stage. The volunteer will open the next one when you are ready.'
+          : 'Complete the challenge. The volunteer will close this stage and award your points.'}
       </p>
       {flash && <MissionStartFlash seconds={missionLength(mission)} onClose={() => setFlash(false)} />}
     </div>

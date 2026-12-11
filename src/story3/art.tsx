@@ -10,18 +10,18 @@ import { rng } from '../story/helpers'
 /** Hogwarts on the skyline. `lit` (0..1) is how many windows are warm. */
 export function Castle({ lit = 0, t = 0, style }: { lit?: number; t?: number; style?: CSSProperties }) {
   const towers = [
-    { x: 14, w: 12, top: 44, roof: 22 },
-    { x: 42, w: 9, top: 32, roof: 20 },
-    { x: 72, w: 15, top: 20, roof: 34 },
-    { x: 108, w: 10, top: 36, roof: 18 },
-    { x: 136, w: 17, top: 26, roof: 28 },
-    { x: 170, w: 9, top: 40, roof: 20 },
-    { x: 198, w: 13, top: 46, roof: 20 },
+    { x: 16, w: 9, top: 50, roof: 20 },
+    { x: 40, w: 7, top: 38, roof: 24 },
+    { x: 74, w: 12, top: 28, roof: 40 },
+    { x: 104, w: 7, top: 46, roof: 16 },
+    { x: 138, w: 14, top: 34, roof: 34 },
+    { x: 168, w: 7, top: 44, roof: 22 },
+    { x: 200, w: 10, top: 52, roof: 18 },
   ]
   const r = rng(5)
   const wins: { x: number; y: number; k: number; ph: number }[] = []
   towers.forEach((tw) => {
-    for (let y = tw.top + 7; y < 90; y += 10) wins.push({ x: tw.x + tw.w / 2 - 1, y, k: r(), ph: r() * 6 })
+    for (let y = tw.top + 8; y < 88; y += 11) wins.push({ x: tw.x + tw.w / 2 - 1, y, k: r(), ph: r() * 6 })
   })
   for (let x = 12; x < 226; x += 8) wins.push({ x, y: 74 + (r() > 0.5 ? 0 : 9), k: r(), ph: r() * 6 })
   return (
@@ -37,7 +37,7 @@ export function Castle({ lit = 0, t = 0, style }: { lit?: number; t?: number; st
       {wins.map((w, i) => {
         const on = lit > w.k ? 1 : 0
         const flick = 0.75 + 0.25 * Math.sin(t * 2.2 + w.ph)
-        return <rect key={i} x={w.x} y={w.y} width="2" height="3.2" rx="0.4" fill="#ffc766" opacity={on * flick} style={{ filter: 'drop-shadow(0 0 1.2px #ffb347)' }} />
+        return <rect key={i} x={w.x} y={w.y} width="1.5" height="2.4" rx="0.5" fill="#ffc766" opacity={on * flick} style={{ filter: 'drop-shadow(0 0 1px #ffb347)' }} />
       })}
     </svg>
   )

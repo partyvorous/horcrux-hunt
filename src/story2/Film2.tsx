@@ -15,7 +15,7 @@ const SCENES = [
 ]
 
 const only = Number(new URLSearchParams(window.location.search).get('scene')) || 0
-export const FILM2_SECONDS = only ? SCENES[only - 1].seconds : SCENES.reduce((n, s) => n + s.seconds, 0)
+export const FILM2_SECONDS = only ? (SCENES[only - 1]?.seconds ?? 0) : SCENES.reduce((n, s) => n + s.seconds, 0)
 
 export function Film2({ t }: { t: number }) {
   let from = 0

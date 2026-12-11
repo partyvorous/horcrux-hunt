@@ -1,127 +1,343 @@
 {
-  "total": 169.33,
-  "scenes": [
-    {
-      "n": 1,
-      "start": 0.0,
-      "seconds": 23.92
-    },
-    {
-      "n": 2,
-      "start": 23.92,
-      "seconds": 41.92
-    },
-    {
-      "n": 3,
-      "start": 65.84,
-      "seconds": 31.08
-    },
-    {
-      "n": 4,
-      "start": 96.92,
-      "seconds": 48.2
-    },
-    {
-      "n": 5,
-      "start": 145.12,
-      "seconds": 24.21
-    }
-  ],
-  "lines": {
-    "so": {
-      "scene": 1,
-      "at": 3.0,
-      "dur": 2.9
-    },
-    "dead": {
-      "scene": 1,
-      "at": 7.3,
-      "dur": 5.13
-    },
-    "sleeps": {
-      "scene": 1,
-      "at": 13.63,
-      "dur": 2.99
-    },
-    "touching": {
-      "scene": 1,
-      "at": 18.22,
-      "dur": 2.71
-    },
-    "foolish": {
-      "scene": 2,
-      "at": 3.0,
-      "dur": 6.4
-    },
-    "prepared": {
-      "scene": 2,
-      "at": 11.0,
-      "dur": 7.05
-    },
-    "split": {
-      "scene": 2,
-      "at": 19.84,
-      "dur": 7.85
-    },
-    "fortynine": {
-      "scene": 2,
-      "at": 29.3,
-      "dur": 8.62
-    },
-    "ministry": {
-      "scene": 3,
-      "at": 3.0,
-      "dur": 6.03
-    },
-    "same": {
-      "scene": 3,
-      "at": 10.63,
-      "dur": 8.32
-    },
-    "once": {
-      "scene": 3,
-      "at": 20.56,
-      "dur": 7.52
-    },
-    "tell": {
-      "scene": 4,
-      "at": 3.5,
-      "dur": 2.69
-    },
-    "loyalty": {
-      "scene": 4,
-      "at": 8.19,
-      "dur": 4.68
-    },
-    "everyteam": {
-      "scene": 4,
-      "at": 14.87,
-      "dur": 14.18
-    },
-    "notknow": {
-      "scene": 4,
-      "at": 31.05,
-      "dur": 4.84
-    },
-    "hosts": {
-      "scene": 4,
-      "at": 37.69,
-      "dur": 7.01
-    },
-    "trust": {
-      "scene": 5,
-      "at": 3.0,
-      "dur": 5.74
-    },
-    "fail": {
-      "scene": 5,
-      "at": 10.54,
-      "dur": 4.49
-    },
-    "begin": {
-      "scene": 5,
-      "at": 17.23,
-      "dur": 0.97
-    }
+ "total": 213.72,
+ "scenes": [
+  {
+   "n": 1,
+   "start": 0.0,
+   "seconds": 29.33
+  },
+  {
+   "n": 2,
+   "start": 29.33,
+   "seconds": 50.95
+  },
+  {
+   "n": 3,
+   "start": 80.28,
+   "seconds": 42.2
+  },
+  {
+   "n": 4,
+   "start": 122.48,
+   "seconds": 58.9
+  },
+  {
+   "n": 5,
+   "start": 181.38,
+   "seconds": 32.34
   }
+ ],
+ "lines": {
+  "so": {
+   "scene": 1,
+   "at": 4.0,
+   "dur": 3.07,
+   "phrases": [
+    0.16,
+    2.14
+   ],
+   "marks": {}
+  },
+  "dead": {
+   "scene": 1,
+   "at": 8.07,
+   "dur": 5.41,
+   "phrases": [
+    0.12,
+    2.34,
+    4.16
+   ],
+   "marks": {
+    "horcruxes": 2.4,
+    "destroyed": 3.3
+   }
+  },
+  "sleeps": {
+   "scene": 1,
+   "at": 13.98,
+   "dur": 7.64,
+   "phrases": [
+    0.46,
+    2.96,
+    4.82,
+    6.78
+   ],
+   "marks": {
+    "sleeps": 1.7,
+    "ignorant": 5.1
+   }
+  },
+  "touching": {
+   "scene": 1,
+   "at": 22.82,
+   "dur": 2.51,
+   "phrases": [
+    0.22,
+    1.64
+   ],
+   "marks": {
+    "touching": 1.0
+   }
+  },
+  "foolish": {
+   "scene": 2,
+   "at": 3.0,
+   "dur": 7.8,
+   "phrases": [
+    0.38,
+    3.56,
+    5.26,
+    7.02
+   ],
+   "marks": {
+    "arrogant": 3.6,
+    "never": 5.2,
+    "foolish": 6.1
+   }
+  },
+  "prepared": {
+   "scene": 2,
+   "at": 12.0,
+   "dur": 10.22,
+   "phrases": [
+    0.16,
+    2.28,
+    3.58,
+    7.5,
+    8.72,
+    9.36
+   ],
+   "marks": {
+    "knew": 0.3,
+    "destroy": 4.5,
+    "so": 7.4,
+    "prepared": 8.8
+   }
+  },
+  "split": {
+   "scene": 2,
+   "at": 23.42,
+   "dur": 12.06,
+   "phrases": [
+    0.52,
+    1.14,
+    1.92,
+    3.08,
+    5.38,
+    6.9,
+    11.1,
+    11.6
+   ],
+   "marks": {
+    "split": 3.1,
+    "fragments": 5.0,
+    "sealed": 6.9
+   }
+  },
+  "fortynine": {
+   "scene": 2,
+   "at": 36.89,
+   "dur": 9.56,
+   "phrases": [
+    0.2,
+    2.22,
+    3.84,
+    4.86,
+    8.76
+   ],
+   "marks": {
+    "anchors": 0.0,
+    "fragments": 2.3,
+    "n49": 4.8,
+    "waiting": 8.7
+   }
+  },
+  "ministry": {
+   "scene": 3,
+   "at": 3.0,
+   "dur": 8.79,
+   "phrases": [
+    0.12,
+    3.52,
+    7.04,
+    7.82
+   ],
+   "marks": {
+    "seven": 3.4,
+    "chosen": 5.5,
+    "heaven": 7.0
+   }
+  },
+  "same": {
+   "scene": 3,
+   "at": 12.99,
+   "dur": 11.95,
+   "phrases": [
+    0.12,
+    3.4,
+    6.14,
+    7.86,
+    8.72,
+    9.56,
+    10.3,
+    11.16
+   ],
+   "marks": {
+    "same": 1.8,
+    "but": 5.7,
+    "fragment": 8.5,
+    "only": 9.9
+   }
+  },
+  "once": {
+   "scene": 3,
+   "at": 26.14,
+   "dur": 12.07,
+   "phrases": [
+    0.12,
+    3.6,
+    6.02,
+    8.4,
+    9.7
+   ],
+   "marks": {
+    "once": 3.8,
+    "noone": 5.9,
+    "shall": 10.4
+   }
+  },
+  "tell": {
+   "scene": 4,
+   "at": 3.5,
+   "dur": 3.55,
+   "phrases": [
+    0.12,
+    1.78,
+    2.78
+   ],
+   "marks": {
+    "tell": 2.4
+   }
+  },
+  "loyalty": {
+   "scene": 4,
+   "at": 8.65,
+   "dur": 5.72,
+   "phrases": [
+    0.12,
+    2.96,
+    4.1,
+    4.94,
+    5.28
+   ],
+   "marks": {
+    "loyalty": 1.4,
+    "die": 3.7
+   }
+  },
+  "everyteam": {
+   "scene": 4,
+   "at": 15.97,
+   "dur": 20.34,
+   "phrases": [
+    0.12,
+    2.44,
+    3.66,
+    4.14,
+    6.42,
+    6.96,
+    9.04,
+    9.78,
+    12.32,
+    16.32,
+    18.08,
+    19.48
+   ],
+   "marks": {
+    "serve": 3.8,
+    "death": 6.5,
+    "hiding": 7.6,
+    "each": 12.2,
+    "smiling": 16.2,
+    "helping": 17.9,
+    "waiting": 19.5
+   }
+  },
+  "notknow": {
+   "scene": 4,
+   "at": 37.7,
+   "dur": 7.56,
+   "phrases": [
+    0.38,
+    2.12,
+    3.66,
+    4.34,
+    5.7,
+    6.46
+   ],
+   "marks": {
+    "know": 1.2,
+    "late": 6.6
+   }
+  },
+  "hosts": {
+   "scene": 4,
+   "at": 46.66,
+   "dur": 8.24,
+   "phrases": [
+    0.34,
+    3.66,
+    5.48,
+    6.5,
+    6.82,
+    7.4
+   ],
+   "marks": {
+    "rules": 2.2,
+    "trust": 4.2
+   }
+  },
+  "trust": {
+   "scene": 5,
+   "at": 3.0,
+   "dur": 5.46,
+   "phrases": [
+    0.16,
+    1.46,
+    3.28,
+    4.5
+   ],
+   "marks": {
+    "trust": 0.4,
+    "choose": 3.5
+   }
+  },
+  "fail": {
+   "scene": 5,
+   "at": 9.86,
+   "dur": 10.21,
+   "phrases": [
+    0.42,
+    2.56,
+    4.98,
+    7.3
+   ],
+   "marks": {
+    "fail": 0.8,
+    "rescue": 5.1,
+    "enough": 8.6
+   }
+  },
+  "begin": {
+   "scene": 5,
+   "at": 22.06,
+   "dur": 1.28,
+   "phrases": [
+    0.14
+   ],
+   "marks": {
+    "begin": 0.3
+   }
+  }
+ }
 }

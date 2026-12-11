@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { StagesEditor } from './admin/StagesEditor'
+import type { DraftStage } from './admin/stagesDraft'
 import { MapIcon, SwapIcon } from '../components/icons'
 import { MenuDivider, MenuItem, SideMenu } from '../components/SideMenu'
 import { PlayerLogin } from './player/Login'
@@ -223,6 +226,34 @@ const VOL_TIMED_STATE = {
   ],
 } as unknown as VolunteerState
 
+// the volunteer's screen with a staged mission: a team on stage 2 of 4, and one on the last stage
+const stagedTeam = (id: string, name: string, index: number) => ({
+  state_id: id, team_id: id, name, status: 'serving', queue_pos: 1, heading_at: null, reached_at: null, serving_at: null,
+  help_requested: false, frozen: false, freeze_until: null, priority: false,
+  stage_index: index, stage_total: 4, stage_title: ['The first riddle', 'The locked door', 'The singing portrait', 'The final oath'][index],
+  stage_description: '<p>Find the <strong>bronze plaque</strong> and read the third line aloud.</p><ul><li>Everyone must be present</li><li>No phones</li></ul>',
+})
+const VOL_STAGED_STATE = {
+  ...VOL_STATE,
+  location: {
+    ...VOL_STATE.location, staged: true,
+    stage_titles: ['The first riddle', 'The locked door', 'The singing portrait', 'The final oath'],
+  },
+  teams: [stagedTeam('g1', 'Gryffin Doors', 1), stagedTeam('g2', 'Night Owls', 3), ...(VOL_STATE.teams ?? []).slice(2, 3)],
+} as unknown as VolunteerState
+
+function StagesDemo() {
+  const [stages, setStages] = useState<DraftStage[]>([
+    { key: 'a', title: 'The first riddle', description: '<p>Where do the <em>old stones</em> remember every footstep?</p>' },
+    { key: 'b', title: '', description: '' },
+  ])
+  return (
+    <div className="mx-auto max-w-2xl p-4">
+      <StagesEditor stages={stages} onChange={setStages} />
+    </div>
+  )
+}
+
 export default function LookDemo() {
   const view = new URLSearchParams(window.location.search).get('view') ?? 'login'
   document.documentElement.classList.toggle('still', window.location.search.includes('still'))
@@ -278,6 +309,9 @@ export default function LookDemo() {
       />
     )
   }
+  if (view === 'stages') {
+    return <StagesDemo />
+  }
   if (view === 'mission') {
     // /look-demo?view=mission&phase=unstarted|reading|mission|urgent|over|untimed  (add &still)
     const phase = new URLSearchParams(window.location.search).get('phase') ?? 'reading'
@@ -290,13 +324,25 @@ export default function LookDemo() {
       untimed: { started_at: null, reading_ends_at: null, mission_ends_at: null },
     }[phase] ?? { started_at: null, reading_ends_at: null, mission_ends_at: null }
     const timed = phase !== 'untimed'
+    // &stage=0..3 shows a staged mission on that stage (4 stages)
+    const stageParam = new URLSearchParams(window.location.search).get('stage')
+    const stageIndex = stageParam === null ? null : Math.min(Math.max(Number(stageParam) || 0, 0), 3)
+    const demoStages = [
+      { index: 0, title: 'The first riddle', description: '<p>Where do the <em>old stones</em> remember every footstep? Name the place.</p>' },
+      { index: 1, title: 'The locked door', description: '<p>Find the door with <strong>three keyholes</strong> and photograph the whole team in front of it.</p>' },
+      { index: 2, title: 'The singing portrait', description: '<p>Every member sings one verse, <strong>in tune</strong>.</p><ul><li>One holds the banner</li><li>One films it</li></ul>' },
+      { index: 3, title: 'The final oath', description: '<p>Swear the oath together, loudly.</p>' },
+    ]
     const active = {
       location_id: 'a', label: 'Clue 2', status: 'serving', ahead: 0, queue_rank: 0, eta_minutes: 0, expected_minutes: 10,
       overloaded: false, help_requested: false, priority: false, verify: false,
       mission: {
         title: 'Sing the school song',
-        details: timed && !timing.started_at ? null : '<p>Every member sings one verse, <strong>in tune</strong>, while one holds the banner.</p>',
+        details: stageIndex !== null || (timed && !timing.started_at) ? null : '<p>Every member sings one verse, <strong>in tune</strong>, while one holds the banner.</p>',
         timed, reading_seconds: 60, mission_seconds: 600, ...timing, server_now: iso(0),
+        ...(stageIndex !== null
+          ? { staged: true, stage_index: stageIndex, stage_total: 4, stages: timed && !timing.started_at ? [] : demoStages.slice(0, stageIndex + 1) }
+          : {}),
       },
     } as ActiveAttempt
     return (
@@ -339,7 +385,7 @@ export default function LookDemo() {
   if (view === 'volunteer') {
     return (
       <VolunteerDashboard
-        state={(window.location.search.includes('timed') ? VOL_TIMED_STATE : VOL_STATE) as Parameters<typeof VolunteerDashboard>[0]['state']}
+        state={(window.location.search.includes('staged') ? VOL_STAGED_STATE : window.location.search.includes('timed') ? VOL_TIMED_STATE : VOL_STATE) as Parameters<typeof VolunteerDashboard>[0]['state']}
         token="demo"
         refresh={async () => undefined}
         onLogout={() => undefined}

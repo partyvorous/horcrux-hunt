@@ -134,6 +134,19 @@ export interface ActiveMission {
   reading_ends_at: string | null
   mission_ends_at: string | null
   server_now: string
+  /** a staged mission: the team sees its stages one at a time (details is null then) */
+  staged?: boolean
+  /** the stage the team is on, 0-based, and how many there are */
+  stage_index?: number
+  stage_total?: number
+  /** the stages up to and including the current one. Later stages are never sent. */
+  stages?: MissionStageView[]
+}
+
+export interface MissionStageView {
+  index: number
+  title: string
+  description: string
 }
 
 export interface ReachInfo {
@@ -312,6 +325,11 @@ export interface VolunteerTeamRow {
   mission_started_at?: string | null
   reading_ends_at?: string | null
   mission_ends_at?: string | null
+  /** a staged mission, for a team being served: its stage (0-based), how many there are, and the current one's text */
+  stage_index?: number | null
+  stage_total?: number | null
+  stage_title?: string | null
+  stage_description?: string | null
   /** the team's Death Eater, when one has been entered */
   death_eater?: string | null
 }
@@ -334,6 +352,9 @@ export interface VolunteerState {
     timed?: boolean
     reading_seconds?: number
     mission_seconds?: number
+    /** the mission has stages: the titles in order */
+    staged?: boolean
+    stage_titles?: string[] | null
     /** Death Eater tasks tied to this location: completing a team then asks about sabotage */
     death_eater_tasks?: { id: string; title: string; description: string }[]
   } | null
@@ -384,6 +405,16 @@ export interface LocationSecretRow {
   timed: boolean
   reading_seconds: number
   mission_seconds: number
+  /** the mission is a list of stages (see MissionStageRow) instead of one text */
+  staged: boolean
+}
+export interface MissionStageRow {
+  id: string
+  location_id: string
+  position: number
+  title: string
+  /** rich text (HTML), like the mission details */
+  description: string
 }
 export interface HintRow {
   id: string

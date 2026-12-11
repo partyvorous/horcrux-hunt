@@ -59,6 +59,10 @@ export function VolunteerDashboard({
   const ticking = serving.some((t) => timedLocation || t.mission_started_at)
   const now = useServerNow(ticking)
 
+  /** a team being served on a staged mission (the server sends the stage fields only then) */
+  const isStaged = (t: VolunteerTeamRow) => Boolean(location.staged) && (t.stage_total ?? 0) > 0
+  const isLastStage = (t: VolunteerTeamRow) => (t.stage_index ?? 0) >= (t.stage_total ?? 1) - 1
+
   const { busy, error, setError, run } = useAction()
   const [completing, setCompleting] = useState<VolunteerTeamRow | null>(null)
   const [points, setPoints] = useState('')
@@ -162,7 +166,18 @@ export function VolunteerDashboard({
           </summary>
           <div className="mt-3 space-y-2">
             <div className="font-display text-lg text-parch-50">{location.mission_title || 'Untitled mission'}</div>
-            {location.mission_details ? (
+            {location.staged ? (
+              <div className="space-y-1">
+                <p className="text-xs text-parch-500">
+                  This mission has {location.stage_titles?.length ?? 0} stages. Move each team on one stage at a time.
+                </p>
+                <ol className="list-decimal space-y-0.5 pl-5 text-sm text-parch-300">
+                  {(location.stage_titles ?? []).map((title, i) => (
+                    <li key={i}>{title}</li>
+                  ))}
+                </ol>
+              </div>
+            ) : location.mission_details ? (
               <RichText html={location.mission_details} className="text-sm text-parch-300" />
             ) : (
               <p className="text-sm text-parch-300">No details set.</p>
@@ -194,17 +209,32 @@ export function VolunteerDashboard({
                   <Badge tone="gold">Challenge revealed to team</Badge>
                 )}
               </div>
+              {isStaged(t) && <ServingStage team={t} />}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  onClick={() => {
-                    setPoints(String(location.max_points))
-                    setSabotage(null)
-                    setError(null)
-                    setCompleting(t)
-                  }}
-                >
-                  Mark stage completed
-                </Button>
+                {isStaged(t) && !isLastStage(t) ? (
+                  <Button
+                    loading={busy === `next:${t.team_id}`}
+                    disabled={busy !== null || (timedLocation && !t.mission_started_at)}
+                    onClick={() =>
+                      void act(`next:${t.team_id}`, () =>
+                        rpc('volunteer_next_stage', { p_token: token, p_team: t.team_id, p_from: t.stage_index ?? 0 }),
+                      )
+                    }
+                  >
+                    Move to next stage
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => {
+                      setPoints(String(location.max_points))
+                      setSabotage(null)
+                      setError(null)
+                      setCompleting(t)
+                    }}
+                  >
+                    Mark stage completed
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   loading={busy === `requeue:${t.team_id}`}
@@ -213,6 +243,9 @@ export function VolunteerDashboard({
                   Back to queue
                 </Button>
               </div>
+              {isStaged(t) && !isLastStage(t) && timedLocation && !t.mission_started_at && (
+                <p className="text-xs text-parch-500">The team has not revealed the mission yet.</p>
+              )}
             </Card>
           ))}
         </section>
@@ -385,6 +418,40 @@ export function VolunteerDashboard({
           void act('switch', () => rpc('volunteer_clear_location', { p_token: token }))
         }}
       />
+    </div>
+  )
+}
+
+/** The stage a served team is on: "Stage 2 of 4", its title and its description (fold it away when long). */
+function ServingStage({ team }: { team: VolunteerTeamRow }) {
+  const index = team.stage_index ?? 0
+  const total = team.stage_total ?? 1
+  return (
+    <div className="space-y-2 rounded-lg border border-gold-400/30 bg-ink-900/60 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <Badge tone="gold">
+          Stage {index + 1} of {total}
+        </Badge>
+        <span className="flex items-center gap-1" aria-hidden="true">
+          {Array.from({ length: total }, (_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full ${i < index ? 'w-3 bg-gold-400/60' : i === index ? 'w-5 bg-gold-300' : 'w-3 bg-ink-600'}`}
+            />
+          ))}
+        </span>
+      </div>
+      <div className="font-display text-base text-parch-50">{team.stage_title || `Stage ${index + 1}`}</div>
+      {team.stage_description ? (
+        <details key={index} open className="group">
+          <summary className="cursor-pointer text-xs uppercase tracking-[0.18em] text-parch-500 group-open:text-gold-300">
+            Description
+          </summary>
+          <RichText html={team.stage_description} className="mt-2 text-sm text-parch-300" />
+        </details>
+      ) : (
+        <p className="text-sm text-parch-500">No description for this stage.</p>
+      )}
     </div>
   )
 }

@@ -5,6 +5,8 @@ import { VESSEL_PATHS, VESSELS, ease, rng, seg } from '../story/helpers'
 /** where each narrated line falls inside its scene (seconds from the scene's own 0:00), from the voice track */
 export const at = (name: keyof typeof cues.lines) => cues.lines[name].at
 export const dur = (name: keyof typeof cues.lines) => cues.lines[name].dur
+/** the moment a word inside a line is spoken, in scene time: mk('everyteam', 'death') is when he says "Death" */
+export const mk = (line: keyof typeof cues.lines, word: string) => cues.lines[line].at + ((cues.lines[line].marks as Record<string, number>)[word] ?? 0)
 export const sceneSeconds = (n: number) => cues.scenes[n - 1].seconds
 
 /** place something at (x, y) em from the centre of the 80 x 45 em stage */

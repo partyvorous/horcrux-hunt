@@ -826,7 +826,30 @@ html.story-transparent body {
 .animate-clock-urgent {
   animation: clock-urgent 1s ease-in-out infinite;
 }
+/* a newly opened stage glows gold for a moment */
+@keyframes stage-open {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+    box-shadow: 0 0 0 0 rgba(232, 194, 106, 0);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0);
+    box-shadow: 0 0 0 3px rgba(232, 194, 106, 0.85), 0 0 36px 6px rgba(232, 194, 106, 0.55);
+  }
+  60% {
+    box-shadow: 0 0 0 2px rgba(232, 194, 106, 0.4), 0 0 22px 2px rgba(232, 194, 106, 0.3);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(232, 194, 106, 0), 0 0 0 0 rgba(232, 194, 106, 0);
+  }
+}
+.animate-stage-open {
+  animation: stage-open 2.4s ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
+  .animate-stage-open,
   .animate-mission-flash,
   .animate-mission-pop,
   .animate-clock-urgent {

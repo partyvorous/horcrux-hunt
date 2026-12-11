@@ -4,16 +4,20 @@ import { RichTextEditor } from '../../components/RichTextEditor'
 import { ArrowDown, ArrowUp, ExternalIcon, ImageIcon, PinIcon, TextIcon, TrashIcon } from '../../components/icons'
 import { q } from '../../lib/adminData'
 import { getPosition, parseCoords } from '../../lib/geo'
-import { supabase } from '../../lib/supabase'
-import type { ClusterRow, EventSettings, HintRow, LocationRow, LocationSecretRow } from '../../lib/types'
+import { rpc, supabase } from '../../lib/supabase'
+import type { ClusterRow, EventSettings, HintRow, LocationRow, LocationSecretRow, MissionStageRow } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
 import { normalizeRich } from '../../lib/richText'
 import { useLive } from '../../lib/useLive'
 import { ErrorLine, PageHeader, RequireEvent } from './shared'
+import { StagesEditor } from './StagesEditor'
+import { draftsFromRows, newDraftStage, stagesProblem } from './stagesDraft'
+import type { DraftStage } from './stagesDraft'
 
 type FullLocation = LocationRow & {
   location_secrets: LocationSecretRow | LocationSecretRow[] | null
   hints: HintRow[] | null
+  mission_stages: MissionStageRow[] | null
 }
 
 const emptySecret = (id: string): LocationSecretRow => ({
@@ -26,6 +30,7 @@ const emptySecret = (id: string): LocationSecretRow => ({
   timed: false,
   reading_seconds: 60,
   mission_seconds: 600,
+  staged: false,
 })
 
 export function HuntPage() {
@@ -45,17 +50,19 @@ function HuntInner({ eventId, eventName, settings }: { eventId: string; eventNam
         q<LocationRow[]>(supabase.from('locations').select('*').eq('event_id', eventId).order('position')),
       ])
       const ids = locs.map((l) => l.id)
-      const [secrets, hints] =
+      const [secrets, hints, stages] =
         ids.length === 0
-          ? [[], []]
+          ? [[], [], []]
           : await Promise.all([
               q<LocationSecretRow[]>(supabase.from('location_secrets').select('*').in('location_id', ids)),
               q<HintRow[]>(supabase.from('hints').select('*').in('location_id', ids)),
+              q<MissionStageRow[]>(supabase.from('mission_stages').select('*').in('location_id', ids).order('position')),
             ])
       const locations: FullLocation[] = locs.map((l) => ({
         ...l,
         location_secrets: secrets.find((x) => x.location_id === l.id) ?? null,
         hints: hints.filter((h) => h.location_id === l.id),
+        mission_stages: stages.filter((m) => m.location_id === l.id),
       }))
       return { clusters, locations }
     },
@@ -269,6 +276,7 @@ function LocationEditor({
   const [open, setOpen] = useState(false)
   const [d, setD] = useState<LocationRow>(loc)
   const [s, setS] = useState<LocationSecretRow>(secretFromRow())
+  const [stages, setStages] = useState<DraftStage[]>(() => draftsFromRows(loc.mission_stages))
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
@@ -336,6 +344,10 @@ function LocationEditor({
           })
           .eq('id', loc.id),
       )
+      if (s.staged) {
+        const problem = stagesProblem(stages)
+        if (problem) throw new Error(problem)
+      }
       const reading = Math.max(0, Math.floor(Number(s.reading_seconds) || 0))
       const mission = Math.max(0, Math.floor(Number(s.mission_seconds) || 0))
       if (s.timed && mission < 10) {
@@ -357,6 +369,13 @@ function LocationEditor({
           mission_seconds: mission,
         }),
       )
+      // the stages and the switch are written together, in one step on the server. The mission details
+      // above stay stored even while the mission has stages, in case the switch is turned off again.
+      await rpc('admin_save_stages', {
+        p_location: loc.id,
+        p_staged: s.staged,
+        p_stages: stages.map((st) => ({ title: st.title.trim(), description: normalizeRich(st.description) })),
+      })
       await onChanged()
       setSavedAt(Date.now())
     } catch (e) {
@@ -388,6 +407,11 @@ function LocationEditor({
               {loc.is_locked && <Badge tone="grey">Sealed</Badge>}
               {hints.length > 0 && <Badge tone="blue">{hints.length} hints</Badge>}
               {secretFromRow().timed && <Badge tone="blue">Timed</Badge>}
+              {secretFromRow().staged && (
+                <Badge tone="blue">
+                  {(loc.mission_stages ?? []).length} {(loc.mission_stages ?? []).length === 1 ? 'stage' : 'stages'}
+                </Badge>
+              )}
               {loc.lat == null && <Badge tone="grey">No GPS check</Badge>}
               {missingPassword && <Badge tone="amber">No password</Badge>}
               {missingMission && <Badge tone="amber">No mission</Badge>}
@@ -493,9 +517,34 @@ function LocationEditor({
             <Field label="Mission title">
               <Input value={s.mission_title} onChange={(e) => setS({ ...s, mission_title: e.target.value })} />
             </Field>
-            <FieldBlock label="Mission details" hint="Revealed to the whole team only when the volunteer marks them as served. Pictures are fine.">
-              <RichTextEditor value={s.mission_details} onChange={(html) => setS({ ...s, mission_details: html })} minHeight="8rem" placeholder="What the team must do…" />
-            </FieldBlock>
+            <div className="space-y-3 rounded-md border border-ink-600 bg-ink-900/60 p-3">
+              <Toggle
+                checked={s.staged}
+                onChange={(v) => {
+                  setS({ ...s, staged: v })
+                  // a first, empty stage to start typing in
+                  if (v && stages.length === 0) setStages([newDraftStage()])
+                }}
+                label="Mission has stages"
+              />
+              <p className="text-xs text-parch-500">
+                {s.staged
+                  ? 'The team is given one stage at a time. The volunteer taps "Move to next stage" until the last stage, then marks the stage completed. The mission title above names the whole mission; the points and the time (if timed) belong to the whole mission.'
+                  : 'Off: one mission with the details below, as always.'}
+              </p>
+            </div>
+            {s.staged ? (
+              <FieldBlock
+                label="Stages"
+                hint="In the order teams meet them. A team only ever sees the stages it has reached; the next one opens when the volunteer moves it on."
+              >
+                <StagesEditor stages={stages} onChange={setStages} />
+              </FieldBlock>
+            ) : (
+              <FieldBlock label="Mission details" hint="Revealed to the whole team only when the volunteer marks them as served. Pictures are fine.">
+                <RichTextEditor value={s.mission_details} onChange={(html) => setS({ ...s, mission_details: html })} minHeight="8rem" placeholder="What the team must do…" />
+              </FieldBlock>
+            )}
 
             <div className="space-y-3 rounded-md border border-ink-600 bg-ink-900/60 p-3">
               <Toggle checked={s.timed} onChange={(v) => setS({ ...s, timed: v })} label="Time-tracked mission" />
