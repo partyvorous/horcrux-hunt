@@ -1,6 +1,8 @@
+import { RichText } from '../../components/RichText'
 import { Badge, Button, Card, ParchmentPanel, cx } from '../../components/ui'
 import { CheckIcon, ChevronIcon, ExternalIcon, ImageIcon, LockIcon, PinIcon, SkullIcon, TextIcon, UnlockIcon } from '../../components/icons'
 import type { EventSettings, PlayerHint, PlayerLocation, PlayerPower } from '../../lib/types'
+import { WaitChip } from './WaitChip'
 
 interface Props {
   loc: PlayerLocation
@@ -59,6 +61,8 @@ export function ClueCard({ loc, powers, settings, startDisabled, busy, open, onT
   const canSkip = loc.allow_skip_unlock && loc.skip_count > 0
   const done = loc.access === 'done'
   const locked = loc.access === 'locked'
+  // a challenge the team skipped itself: nothing of it is ever sent again
+  const sealedSkip = loc.status === 'skipped' && loc.skip_kind === 'challenge'
 
   return (
     <Card
@@ -70,8 +74,15 @@ export function ClueCard({ loc, powers, settings, startDisabled, busy, open, onT
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
       >
-        <h3 className="font-display text-base uppercase tracking-[0.16em] text-gold-300">{loc.label}</h3>
-        <span className="flex items-center gap-2.5">
+        <span className="min-w-0 space-y-1">
+          <h3 className="font-display text-base uppercase tracking-[0.16em] text-gold-300">{loc.label}</h3>
+          {loc.wait && !open && (
+            <span className="block">
+              <WaitChip wait={loc.wait} compact />
+            </span>
+          )}
+        </span>
+        <span className="flex shrink-0 items-center gap-2.5">
           <StatusMark loc={loc} />
           <ChevronIcon width={18} height={18} className={cx('text-parch-500 transition-transform', open && 'rotate-180')} />
         </span>
@@ -80,7 +91,18 @@ export function ClueCard({ loc, powers, settings, startDisabled, busy, open, onT
       {open && (
         <div className="space-y-4 border-t border-gold-400/15 px-5 pb-5 pt-4">
           {loc.overloaded && loc.access !== 'done' && <Badge tone="amber">Heavy traffic at this location</Badge>}
-      {locked ? (
+          {loc.wait && <WaitChip wait={loc.wait} />}
+      {sealedSkip ? (
+        <div className="space-y-2 rounded-lg border border-crimson-500/40 bg-crimson-500/10 px-4 py-4 text-center">
+          <div className="flex justify-center text-crimson-400">
+            <SkullIcon width={26} height={26} />
+          </div>
+          <div className="font-display text-sm uppercase tracking-[0.2em] text-crimson-400">Skipped and sealed</div>
+          <p className="font-serif text-lg italic leading-snug text-parch-300">
+            Your team chose to skip this challenge. Its clue and mission stay sealed and can never be attempted again.
+          </p>
+        </div>
+      ) : locked ? (
         <div className="space-y-3">
           <p className="font-serif text-lg italic text-parch-300">
             This clue is sealed. It opens once every earlier clue in this cluster is finished.
@@ -97,27 +119,42 @@ export function ClueCard({ loc, powers, settings, startDisabled, busy, open, onT
                 </Button>
               )}
               {canSkip && (
-                <Button variant="ghost" loading={busy === `skip:${loc.id}`} onClick={() => onSkipUnlock(loc)}>
+                <Button
+                  variant="ghost"
+                  disabled={startDisabled}
+                  loading={busy === `skip:${loc.id}`}
+                  onClick={() => onSkipUnlock(loc)}
+                >
                   Skip {loc.skip_count} earlier {loc.skip_count === 1 ? 'clue' : 'clues'} · −
                   {loc.skip_count * settings.skip_penalty} pts
                 </Button>
               )}
             </div>
           )}
+          {canSkip && startDisabled && (
+            <p className="text-xs text-parch-500">Skipping is unavailable while your team is on a trip or frozen.</p>
+          )}
         </div>
       ) : (
         <ParchmentPanel className="px-5 py-5">
-          <p className="ink-text whitespace-pre-line text-[1.3rem] leading-snug">{loc.clue}</p>
+          <RichText html={loc.clue} className="ink-text text-[1.3rem] leading-snug" />
         </ParchmentPanel>
       )}
 
-      {!locked && loc.hints.length > 0 && (
+      {!locked && !sealedSkip && loc.hints.length > 0 && (
         <div className="space-y-2">
           <div className="rule" />
           <div className="text-[10px] uppercase tracking-[0.22em] text-parch-500">Hints</div>
           <div className="space-y-2">
-            {loc.hints.map((h) => (
-              <HintRow key={h.id} hint={h} disabled={done} onReveal={() => onHint(loc, h)} />
+            {loc.hints.map((h, i) => (
+              <HintRow
+                key={h.id}
+                hint={h}
+                disabled={done}
+                // hints open in order: Hint 2 only once Hint 1 is revealed, and so on
+                waitFor={i > 0 && !loc.hints[i - 1].revealed ? loc.hints[i - 1].number : null}
+                onReveal={() => onHint(loc, h)}
+              />
             ))}
           </div>
         </div>
@@ -158,7 +195,18 @@ function Media({ url, label }: { url: string; label: string }) {
   )
 }
 
-function HintRow({ hint, disabled, onReveal }: { hint: PlayerHint; disabled: boolean; onReveal: () => void }) {
+function HintRow({
+  hint,
+  disabled,
+  waitFor,
+  onReveal,
+}: {
+  hint: PlayerHint
+  disabled: boolean
+  /** the earlier hint that must be revealed first, when this one is still out of reach */
+  waitFor: number | null
+  onReveal: () => void
+}) {
   const Icon = hint.kind === 'text' ? TextIcon : hint.kind === 'location' ? PinIcon : ImageIcon
   if (!hint.revealed) {
     return (
@@ -169,9 +217,15 @@ function HintRow({ hint, disabled, onReveal }: { hint: PlayerHint; disabled: boo
             <span className="text-xs text-parch-500">{hint.kind === 'location' ? 'location' : 'media'}</span>
           )}
         </span>
-        <Button size="sm" variant="secondary" disabled={disabled} onClick={onReveal}>
-          Reveal · −{hint.cost} pts
-        </Button>
+        {waitFor !== null ? (
+          <span className="flex items-center gap-1.5 text-xs text-parch-500">
+            <LockIcon width={13} height={13} /> Reveal Hint {waitFor} first
+          </span>
+        ) : (
+          <Button size="sm" variant="secondary" disabled={disabled} onClick={onReveal}>
+            Reveal · −{hint.cost} pts
+          </Button>
+        )}
       </div>
     )
   }

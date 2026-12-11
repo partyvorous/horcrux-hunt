@@ -4,7 +4,7 @@ import type { StageOutcome } from '../../components/AuctionStage'
 import { Badge, Button, Card, ConfirmModal, Field, Input, Notice, SectionTitle, cx } from '../../components/ui'
 import { q } from '../../lib/adminData'
 import { rpc, supabase } from '../../lib/supabase'
-import { POWER_ORDER } from '../../lib/types'
+import { byPowerOrder } from '../../lib/types'
 import type { PowerAuctionRow, PowerRow, StandingRow, TeamPowerRow } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
 import { useStageScale } from '../../lib/useStageScale'
@@ -15,7 +15,7 @@ export function AuctionPage() {
   return <RequireEvent>{(event) => <AuctionInner eventId={event.id} />}</RequireEvent>
 }
 
-const byOrder = (a: PowerRow, b: PowerRow) => POWER_ORDER.indexOf(a.key) - POWER_ORDER.indexOf(b.key)
+const byOrder = byPowerOrder
 
 /**
  * The auction is run from, and shown on, this page: the power on the block takes centre stage and
@@ -40,6 +40,8 @@ function AuctionInner({ eventId }: { eventId: string }) {
   const { busy, error, run } = useAction()
 
   const powers = useMemo(() => data?.powers ?? [], [data?.powers])
+  // the auction runs only through the powers switched on for it on the Powers tab
+  const auctionPowers = useMemo(() => powers.filter((p) => p.in_auction), [powers])
   const teams = data?.teams ?? []
   const owned = data?.owned ?? []
   const auction = data?.auction ?? null
@@ -72,7 +74,7 @@ function AuctionInner({ eventId }: { eventId: string }) {
       : null
 
   async function begin() {
-    await run('begin', () => rpc('admin_auction_start', { p_event: eventId, p_power_ids: powers.map((p) => p.id) }))
+    await run('begin', () => rpc('admin_auction_start', { p_event: eventId, p_power_ids: auctionPowers.map((p) => p.id) }))
     await refresh()
   }
 
@@ -98,12 +100,15 @@ function AuctionInner({ eventId }: { eventId: string }) {
     await refresh()
   }
 
-  const results = powers.map((power) => ({
+  // powers in the auction, plus any other power a team ended up holding
+  const results = powers
+    .filter((power) => power.in_auction || owned.some((o) => o.power_id === power.id))
+    .map((power) => ({
     power,
     buyers: owned
       .filter((o) => o.power_id === power.id)
       .map((o) => ({ team: teams.find((t) => t.team_id === o.team_id)?.name ?? 'A team', price: o.price })),
-  }))
+    }))
 
   const last = auction ? auction.current_index + 1 >= auction.power_ids.length : false
   const notReady = !data
@@ -112,7 +117,9 @@ function AuctionInner({ eventId }: { eventId: string }) {
       ? 'The auction table is missing: run supabase/migrations/0013_power_auction.sql in the Supabase SQL editor, then reload.'
       : powers.length === 0
         ? 'This event has no powers yet. Run migrations 0007, 0009 and 0010, or create a fresh event.'
-        : teams.length === 0
+        : auctionPowers.length === 0
+          ? 'No power is marked "In the auction". Switch some on in the Powers tab, then come back.'
+          : teams.length === 0
           ? 'Add teams on the Teams tab first.'
           : null
 
@@ -226,7 +233,17 @@ function AuctionInner({ eventId }: { eventId: string }) {
             <Button size="lg" loading={busy === 'begin'} disabled={notReady !== null} onClick={() => void begin()}>
               Begin auction
             </Button>
-            {notReady && <p className="text-sm text-amber-warn">{notReady}</p>}
+            {notReady ? (
+              <p className="text-center text-sm text-amber-warn">{notReady}</p>
+            ) : (
+              <p className="text-center text-xs text-parch-500">
+                {auctionPowers.length} of {powers.length} powers go to auction. Choose which on the{' '}
+                <a className="text-gold-300 underline" href="/admin/powers">
+                  Powers
+                </a>{' '}
+                tab.
+              </p>
+            )}
           </div>
         </>
       )}

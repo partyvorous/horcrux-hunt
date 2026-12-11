@@ -7,9 +7,11 @@ import { isConfigured } from './lib/supabase'
 const PlayerApp = lazy(() => import('./pages/player/PlayerApp'))
 const VolunteerApp = lazy(() => import('./pages/volunteer/VolunteerApp'))
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'))
+const Story = lazy(() => import('./pages/Story'))
 const MapDemo = import.meta.env.DEV ? lazy(() => import('./pages/MapDemo')) : null
 const AuctionDemo = import.meta.env.DEV ? lazy(() => import('./pages/AuctionDemo')) : null
 const TrackingDemo = import.meta.env.DEV ? lazy(() => import('./pages/TrackingDemo')) : null
+const RichDemo = import.meta.env.DEV ? lazy(() => import('./pages/RichDemo')) : null
 const LookDemo = import.meta.env.DEV ? lazy(() => import('./pages/LookDemo')) : null
 
 function Loading() {
@@ -43,9 +45,11 @@ export default function App() {
           <Route path="/play" element={<PlayerApp />} />
           <Route path="/volunteer" element={<VolunteerApp />} />
           <Route path="/admin/*" element={<AdminApp />} />
+          <Route path="/story" element={<Story />} />
           {MapDemo && <Route path="/map-demo" element={<MapDemo />} />}
           {AuctionDemo && <Route path="/auction-demo" element={<AuctionDemo />} />}
           {TrackingDemo && <Route path="/tracking-demo" element={<TrackingDemo />} />}
+          {RichDemo && <Route path="/rich-demo" element={<RichDemo />} />}
           {LookDemo && <Route path="/look-demo" element={<LookDemo />} />}
           <Route path="*" element={<Navigate to="/play" replace />} />
         </Routes>

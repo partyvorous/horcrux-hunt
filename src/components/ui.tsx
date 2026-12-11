@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { lockScroll } from '../lib/scrollLock'
 import { audioReady, unlockAudio } from '../lib/sound'
 import type { Mood } from '../lib/types'
 import type { Toast } from '../lib/useNotificationFeed'
@@ -146,6 +147,27 @@ export function Field({
   )
 }
 
+/** Like Field, but not a label: for editors with buttons inside, where a stray click must not press one. */
+export function FieldBlock({
+  label,
+  hint,
+  children,
+  className,
+}: {
+  label: string
+  hint?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <div className={cx('block space-y-1.5', className)}>
+      <span className="block text-xs font-medium uppercase tracking-wider text-parch-300">{label}</span>
+      {children}
+      {hint && <span className="block text-xs text-parch-500">{hint}</span>}
+    </div>
+  )
+}
+
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => (
   <input {...p} className={cx(fieldClass, p.className)} />
 )
@@ -277,14 +299,13 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlock = lockScroll()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !blocking) onClose?.()
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = prev
+      unlock()
       window.removeEventListener('keydown', onKey)
     }
   }, [open, blocking, onClose])

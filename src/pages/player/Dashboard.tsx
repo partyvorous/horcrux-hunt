@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BoltIcon, FlameIcon, MapIcon, WhatsAppIcon } from '../../components/icons'
 import { NotificationCenter } from '../../components/NotificationCenter'
 import { SnapeCurtain } from '../../components/SnapeCurtain'
+import { MenuDivider, MenuItem, SideMenu, MenuButton } from '../../components/SideMenu'
 import { MapOverlay } from '../../components/MapOverlay'
 import {
   Badge,
@@ -13,7 +14,6 @@ import {
   FullScreenMessage,
   Modal,
   Notice,
-  ParchmentPanel,
   SectionTitle,
   SoundBanner,
   Spinner,
@@ -21,6 +21,7 @@ import {
   cx,
 } from '../../components/ui'
 import { getPosition, locationPermission } from '../../lib/geo'
+import { syncServerClock } from '../../lib/serverClock'
 import { errorMessage, rpc } from '../../lib/supabase'
 import type { MapSnapshot, PlayerHint, PlayerLocation, PlayerState, ReachResult, StandingResult } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
@@ -38,7 +39,10 @@ import { FrozenPortal } from './FreezeParts'
 import { PowersPanel } from './PowersPanel'
 import { SnatchFlow } from './SnatchFlow'
 import { StandingModal } from './StandingFlow'
+import { ServingPanel } from './MissionParts'
+import { SkipChallengeWarning } from './SkipChallengeWarning'
 import { HoldPortal, TrackingNotices } from './TrackingParts'
+import { WaitChip } from './WaitChip'
 
 interface ConfirmState {
   title: string
@@ -54,7 +58,13 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
   // while frozen, check often so the screen clears soon after the freeze is lifted
   const [frozenPoll, setFrozenPoll] = useState(false)
   const { data, error: loadError, refresh } = useLive(
-    () => rpc<PlayerState>('player_state', { p_token: token }),
+    async () => {
+      const sentAt = Date.now()
+      const state = await rpc<PlayerState>('player_state', { p_token: token })
+      // timed missions count against the server's clock, not this phone's
+      syncServerClock(state.server_now, sentAt)
+      return state
+    },
     topics,
     { pollMs: frozenPoll ? 4000 : 20000 },
   )
@@ -75,23 +85,13 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
   const [freezeOpen, setFreezeOpen] = useState(false)
   const [needsLocation, setNeedsLocation] = useState(false)
   const [powersOpen, setPowersOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [openClue, setOpenClue] = useState<string | null>(null)
 
   useEffect(() => {
     if (data?.team.id) setTeamId(data.team.id)
   }, [data?.team.id])
 
-  // tapping "Going to this location now" brings the "We have reached" card into view
-  const headingRef = useRef<HTMLDivElement>(null)
-  const prevStatus = useRef<string | undefined>(undefined)
-  const statusNow = data?.active?.status
-  useEffect(() => {
-    if (statusNow === 'heading' && prevStatus.current !== 'heading') {
-      // wait a frame so the card has been drawn and the clue list has collapsed
-      requestAnimationFrame(() => headingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
-    }
-    prevStatus.current = statusNow
-  }, [statusNow])
 
   useEffect(() => {
     if (isSessionExpired(loadError ?? undefined)) onLogout()
@@ -150,7 +150,8 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
   }
 
   const { team, event, cluster, locations, active, powers, standing: standingInfo } = data
-  const usablePowers = powers.filter((p) => p.uses_left > 0).length
+  // the wait-time power is always on and has nothing to press, so it is not counted as "usable"
+  const usablePowers = powers.filter((p) => p.uses_left > 0 && p.key !== 'wait_times').length
   const startDisabled = Boolean(active) || team.frozen
   const freeHints = powers.find((p) => p.key === 'free_hint')
   const hintCostOf = (n: number) => event.settings.hint_costs[Math.min(Math.max(n, 1), 4) - 1] ?? 0
@@ -211,6 +212,27 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         await act(`skip:${loc.id}`, () => rpc('player_skip_unlock', { p_token: token, p_location: loc.id }))
       },
     })
+  }
+
+  function askSkipChallenge() {
+    setConfirm({
+      title: 'Skip this challenge?',
+      danger: true,
+      body: <SkipChallengeWarning />,
+      confirmLabel: 'Yes, skip it for good',
+      run: async () => {
+        await act('skipchallenge', () => rpc('player_skip_challenge', { p_token: token }))
+      },
+    })
+  }
+
+  async function revealMission() {
+    if (!active) return
+    if (active.mission?.timed) {
+      // the clock starts on the server the moment a teammate reveals the mission
+      await act('reveal', () => rpc('player_start_mission', { p_token: token }))
+    }
+    setRevealedMission(active.location_id)
   }
 
   function askSkipQueue() {
@@ -311,9 +333,11 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
   const isFrozen = team.frozen
   const serving = active?.status === 'serving'
   const waiting = active?.status === 'reached'
+  // the wait at the place the team is heading to, for a team holding the wait-time power
+  const activeWait = locations.find((l) => l.id === active?.location_id)?.wait
 
   return (
-    <div className="mx-auto min-h-screen max-w-xl pb-24">
+    <div className={cx('mx-auto min-h-screen max-w-xl', active?.status === 'heading' ? 'pb-72' : 'pb-24')}>
       <SoundBanner />
       <ToastStack toasts={toasts} onDismiss={dismiss} />
 
@@ -321,24 +345,8 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Brand align="left" small />
           <div className="flex items-center gap-2">
-            {team.whatsapp_url && (
-              <a
-                href={team.whatsapp_url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Open team WhatsApp group"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
-              >
-                <WhatsAppIcon width={18} height={18} />
-              </a>
-            )}
             <NotificationCenter items={data.notifications} storageKey={`hunt.read.${data.member.id}`} />
-            <Button variant="secondary" size="sm" onClick={() => setMapOpen(true)}>
-              <MapIcon width={15} height={15} /> Map
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onLogout}>
-              Sign out
-            </Button>
+            <MenuButton onClick={() => setMenuOpen(true)} />
           </div>
         </div>
         <div className="flex items-center justify-between border-t border-gold-400/10 px-4 py-2.5">
@@ -394,7 +402,6 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         )}
 
         {active?.status === 'heading' && (
-          <div ref={headingRef} className="scroll-mt-40">
           <Card className="space-y-3 border-gold-400/50 p-4">
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
@@ -403,6 +410,11 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
               </div>
               <span className="animate-pulse-ring h-3 w-3 rounded-full bg-gold-400" />
             </div>
+            {activeWait && (
+              <div>
+                <WaitChip wait={activeWait} />
+              </div>
+            )}
             {active.overloaded && (
               <Notice tone="warning">
                 Volunteer warning: this location is overloaded. It may take a long time to complete the stage. This is
@@ -410,56 +422,10 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
               </Notice>
             )}
             <p className="text-sm text-parch-300">
-              Tap below once your team is at the location.
+              When your team is at the location, tap <strong className="text-parch-50">We have reached</strong> at the bottom of the screen.
               {active.verify && ' Your phone’s location is checked, so keep location access on.'}
             </p>
-            {reachPending && (
-              <Notice tone="info">{reachNote ?? 'Confirming your arrival with your team’s devices…'}</Notice>
-            )}
-            {!reachPending && reachNote && <Notice tone="warning">{reachNote}</Notice>}
-            {reachFailed && !reachNote && (
-              <Notice tone="warning">
-                The system could not confirm your arrival. If you are at the location, take help from admin below.
-              </Notice>
-            )}
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button
-                className="flex-1"
-                loading={busy === 'reached'}
-                disabled={isFrozen}
-                onClick={() => void reach()}
-              >
-                We have reached
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={isFrozen}
-                onClick={() =>
-                  setConfirm({
-                    title: 'Cancel this trip?',
-                    body: 'The volunteer will be told you are no longer coming.',
-                    confirmLabel: 'Cancel trip',
-                    run: async () => {
-                      await act('leave', () => rpc('player_leave', { p_token: token }))
-                    },
-                  })
-                }
-              >
-                Cancel trip
-              </Button>
-            </div>
-            <button
-              onClick={() => void askHelp()}
-              className={cx(
-                'flex w-full items-center justify-center gap-2 text-xs underline underline-offset-4',
-                reachFailed ? 'font-medium text-gold-300' : 'text-parch-500 hover:text-parch-300',
-              )}
-            >
-              <WhatsAppIcon width={14} height={14} /> Reached but not recognised? Take help from admin
-            </button>
-            {active.help_requested && <Badge tone="blue">Help requested. The control room is on it.</Badge>}
           </Card>
-          </div>
         )}
 
         {/* Clues */}
@@ -535,17 +501,78 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
       </Modal>
 
       {!mapOpen && team.active !== false && (
-        <button
-          onClick={() => setPowersOpen(true)}
-          className="fixed bottom-5 right-4 z-[56] flex items-center gap-2 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-5 py-3 text-sm font-semibold text-ink-950 shadow-[0_0_28px_rgba(201,162,75,0.5)] hover:brightness-110"
-        >
-          <BoltIcon width={17} height={17} /> Powers
-          {usablePowers > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ink-950 px-1.5 text-[11px] text-gold-300">
-              {usablePowers}
-            </span>
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[56] mx-auto flex max-w-xl flex-col items-end gap-3 px-4 pb-5">
+          <button
+            onClick={() => setPowersOpen(true)}
+            className="pointer-events-auto flex items-center gap-2 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-5 py-3 text-sm font-semibold text-ink-950 shadow-[0_0_28px_rgba(201,162,75,0.5)] hover:brightness-110"
+          >
+            <BoltIcon width={17} height={17} /> Powers
+            {usablePowers > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ink-950 px-1.5 text-[11px] text-gold-300">
+                {usablePowers}
+              </span>
+            )}
+          </button>
+          {active?.status === 'heading' && (
+            <div className="frame pointer-events-auto w-full space-y-2.5 rounded-xl bg-ink-850 p-3.5 shadow-[0_-8px_30px_rgba(0,0,0,0.5)]">
+            {reachPending && (
+              <Notice tone="info">{reachNote ?? 'Confirming your arrival with your team’s devices…'}</Notice>
+            )}
+            {!reachPending && reachNote && <Notice tone="warning">{reachNote}</Notice>}
+            {reachFailed && !reachNote && (
+              <Notice tone="warning">
+                The system could not confirm your arrival. If you are at the location, take help from admin below.
+              </Notice>
+            )}
+            <Button
+              className="w-full"
+              loading={busy === 'reached'}
+              disabled={isFrozen}
+              onClick={() => void reach()}
+            >
+              We have reached
+            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                className="flex-[3]"
+                loading={busy === 'skipchallenge'}
+                disabled={isFrozen}
+                onClick={askSkipChallenge}
+              >
+                Skip the challenge
+              </Button>
+              <Button
+                variant="ghost"
+                className="flex-[2]"
+                disabled={isFrozen}
+                onClick={() =>
+                  setConfirm({
+                    title: 'Cancel this trip?',
+                    body: 'The volunteer will be told you are no longer coming.',
+                    confirmLabel: 'Cancel trip',
+                    run: async () => {
+                      await act('leave', () => rpc('player_leave', { p_token: token }))
+                    },
+                  })
+                }
+              >
+                Cancel trip
+              </Button>
+            </div>
+            <button
+              onClick={() => void askHelp()}
+              className={cx(
+                'flex w-full items-center justify-center gap-2 text-xs underline underline-offset-4',
+                reachFailed ? 'font-medium text-gold-300' : 'text-parch-500 hover:text-parch-300',
+              )}
+            >
+              <WhatsAppIcon width={14} height={14} /> Reached but not recognised? Take help from admin
+            </button>
+            {active.help_requested && <Badge tone="blue">Help requested. The control room is on it.</Badge>}
+            </div>
           )}
-        </button>
+        </div>
       )}
       {powersOpen && (
         <PowersPanel
@@ -595,31 +622,46 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
         />
       )}
 
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={team.name} subtitle={data.member.name}>
+        <MenuItem
+          icon={<MapIcon width={20} height={20} />}
+          label="The Marauder's Map"
+          hint="See where every team is walking"
+          onClick={() => {
+            setMenuOpen(false)
+            setMapOpen(true)
+          }}
+        />
+        {team.whatsapp_url && (
+          <MenuItem
+            icon={<WhatsAppIcon width={20} height={20} />}
+            label="Team WhatsApp group"
+            href={team.whatsapp_url}
+            onClick={() => setMenuOpen(false)}
+          />
+        )}
+        <MenuDivider />
+        <MenuItem
+          danger
+          label="Sign out"
+          onClick={() => {
+            setMenuOpen(false)
+            onLogout()
+          }}
+        />
+      </SideMenu>
+
       {/* ---- blocking portals, highest priority first ---- */}
       <FrozenPortal open={isFrozen} until={team.freeze_until} onDone={() => void refresh()} />
 
       <Modal open={!isFrozen && serving} blocking reserveBottom title={active ? `Served at ${active.label}` : undefined}>
-        {active?.mission && revealedMission === active.location_id ? (
-          <div className="space-y-3">
-            <h3 className="font-display text-xl text-gold-300">{active.mission.title}</h3>
-            <ParchmentPanel className="px-5 py-5">
-              <p className="ink-text whitespace-pre-line text-[1.3rem] leading-snug">{active.mission.details}</p>
-            </ParchmentPanel>
-            <div className="rule" />
-            <p className="text-xs text-parch-500">
-              Complete the challenge. The volunteer will close this stage and award your points.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4 text-center">
-            <p className="font-serif text-xl text-parch-50">The volunteer is ready for your team.</p>
-            <p className="text-sm text-parch-300">
-              Everyone on the team sees this. Reveal the challenge when you are all prepared.
-            </p>
-            <Button size="lg" className="w-full" onClick={() => active && setRevealedMission(active.location_id)}>
-              Reveal Challenge
-            </Button>
-          </div>
+        {active && (
+          <ServingPanel
+            active={active}
+            revealedLocal={revealedMission === active.location_id}
+            revealing={busy === 'reveal'}
+            onReveal={() => void revealMission()}
+          />
         )}
       </Modal>
 

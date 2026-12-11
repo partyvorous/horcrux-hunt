@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Badge, Button, Card, ConfirmModal, Field, Input, Notice, SectionTitle, Textarea, Toggle, cx } from '../../components/ui'
+import { Badge, Button, Card, ConfirmModal, Field, FieldBlock, Input, Notice, SectionTitle, Textarea, Toggle, cx } from '../../components/ui'
+import { RichTextEditor } from '../../components/RichTextEditor'
 import { ArrowDown, ArrowUp, ExternalIcon, ImageIcon, PinIcon, TextIcon, TrashIcon } from '../../components/icons'
 import { q } from '../../lib/adminData'
 import { getPosition, parseCoords } from '../../lib/geo'
 import { supabase } from '../../lib/supabase'
 import type { ClusterRow, EventSettings, HintRow, LocationRow, LocationSecretRow } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
+import { normalizeRich } from '../../lib/richText'
 import { useLive } from '../../lib/useLive'
 import { ErrorLine, PageHeader, RequireEvent } from './shared'
 
@@ -21,6 +23,9 @@ const emptySecret = (id: string): LocationSecretRow => ({
   mission_details: '',
   expected_minutes: 10,
   max_points: 100,
+  timed: false,
+  reading_seconds: 60,
+  mission_seconds: 600,
 })
 
 export function HuntPage() {
@@ -323,7 +328,7 @@ function LocationEditor({
             lng,
             radius_m: Math.max(10, Math.floor(Number(d.radius_m) || 150)),
             name: d.name.trim(),
-            clue: d.clue,
+            clue: normalizeRich(d.clue),
             map_url: d.map_url.trim(),
             is_locked: d.is_locked,
             allow_power_unlock: d.allow_power_unlock,
@@ -331,14 +336,25 @@ function LocationEditor({
           })
           .eq('id', loc.id),
       )
+      const reading = Math.max(0, Math.floor(Number(s.reading_seconds) || 0))
+      const mission = Math.max(0, Math.floor(Number(s.mission_seconds) || 0))
+      if (s.timed && mission < 10) {
+        throw new Error('A time-tracked mission needs a mission time of at least 10 seconds.')
+      }
+      if (reading > 7200 || mission > 14400) {
+        throw new Error('Reading time can be up to 2 hours and mission time up to 4 hours.')
+      }
       await q(
         supabase.from('location_secrets').upsert({
           location_id: loc.id,
           password: s.password.trim(),
           mission_title: s.mission_title,
-          mission_details: s.mission_details,
+          mission_details: normalizeRich(s.mission_details),
           expected_minutes: Math.max(1, Math.floor(Number(s.expected_minutes) || 10)),
           max_points: Math.max(0, Math.floor(Number(s.max_points) || 0)),
+          timed: s.timed,
+          reading_seconds: reading,
+          mission_seconds: mission,
         }),
       )
       await onChanged()
@@ -371,6 +387,7 @@ function LocationEditor({
             <span className="flex flex-wrap gap-1.5 pt-0.5">
               {loc.is_locked && <Badge tone="grey">Sealed</Badge>}
               {hints.length > 0 && <Badge tone="blue">{hints.length} hints</Badge>}
+              {secretFromRow().timed && <Badge tone="blue">Timed</Badge>}
               {loc.lat == null && <Badge tone="grey">No GPS check</Badge>}
               {missingPassword && <Badge tone="amber">No password</Badge>}
               {missingMission && <Badge tone="amber">No mission</Badge>}
@@ -402,9 +419,9 @@ function LocationEditor({
                 )}
               </div>
             </Field>
-            <Field label="Clue shown to players" className="sm:col-span-2">
-              <Textarea value={d.clue} onChange={(e) => setD({ ...d, clue: e.target.value })} />
-            </Field>
+            <FieldBlock label="Clue shown to players" className="sm:col-span-2" hint="Format the text and add pictures. Players see it exactly as written here.">
+              <RichTextEditor value={d.clue} onChange={(html) => setD({ ...d, clue: html })} placeholder="Where the old stone remembers every footstep…" />
+            </FieldBlock>
           </div>
 
           <div className="space-y-3 rounded-lg border border-ink-600 bg-ink-900/50 p-4">
@@ -451,17 +468,11 @@ function LocationEditor({
                   onChange={(v) => setD({ ...d, allow_power_unlock: v })}
                   label="Teams holding Early Unlock may open it ahead of time"
                 />
-                {index === total - 1 ? (
-                  <p className="text-xs text-parch-500">
-                    This is the final clue of the cluster, so teams are never offered the option to skip their way to it.
-                  </p>
-                ) : (
-                  <Toggle
-                    checked={d.allow_skip_unlock}
-                    onChange={(v) => setD({ ...d, allow_skip_unlock: v })}
-                    label={`Teams may skip unfinished earlier clues to open it (−${settings.skip_penalty} pts each, skipped clues are gone for good)`}
-                  />
-                )}
+                <Toggle
+                  checked={d.allow_skip_unlock}
+                  onChange={(v) => setD({ ...d, allow_skip_unlock: v })}
+                  label={`Teams may skip unfinished earlier clues to open it (−${settings.skip_penalty} pts each, skipped clues are gone for good)`}
+                />
               </div>
             )}
           </div>
@@ -482,9 +493,34 @@ function LocationEditor({
             <Field label="Mission title">
               <Input value={s.mission_title} onChange={(e) => setS({ ...s, mission_title: e.target.value })} />
             </Field>
-            <Field label="Mission details" hint="Revealed to the whole team only when the volunteer marks them as served.">
-              <Textarea value={s.mission_details} onChange={(e) => setS({ ...s, mission_details: e.target.value })} className="min-h-32" />
-            </Field>
+            <FieldBlock label="Mission details" hint="Revealed to the whole team only when the volunteer marks them as served. Pictures are fine.">
+              <RichTextEditor value={s.mission_details} onChange={(html) => setS({ ...s, mission_details: html })} minHeight="8rem" placeholder="What the team must do…" />
+            </FieldBlock>
+
+            <div className="space-y-3 rounded-md border border-ink-600 bg-ink-900/60 p-3">
+              <Toggle checked={s.timed} onChange={(v) => setS({ ...s, timed: v })} label="Time-tracked mission" />
+              <p className="text-xs text-parch-500">
+                {s.timed
+                  ? 'When the team reveals the mission, a reading countdown starts. When it ends, the team is told its mission time starts and a second countdown runs. The volunteer sees both, and the countdown disappears when the stage is completed or the time runs out.'
+                  : 'Off: no time limit. The team can take as long as it needs, until the volunteer marks the stage completed.'}
+              </p>
+              {s.timed && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DurationField
+                    label="Reading time"
+                    hint="How long the team has to read the mission before the clock starts. 0 starts it at once."
+                    seconds={s.reading_seconds}
+                    onChange={(n) => setS({ ...s, reading_seconds: n })}
+                  />
+                  <DurationField
+                    label="Mission time"
+                    hint="How long the team has to complete the mission."
+                    seconds={s.mission_seconds}
+                    onChange={(n) => setS({ ...s, mission_seconds: n })}
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -514,6 +550,48 @@ function LocationEditor({
         }}
       />
     </Card>
+  )
+}
+
+/** A length of time in minutes and seconds, kept as a total number of seconds. */
+function DurationField({
+  label,
+  hint,
+  seconds,
+  onChange,
+}: {
+  label: string
+  hint: string
+  seconds: number
+  onChange: (seconds: number) => void
+}) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0))
+  const mins = Math.floor(total / 60)
+  const secs = total % 60
+  return (
+    <FieldBlock label={label} hint={hint}>
+      <div className="flex items-center gap-2">
+        <Input
+          type="number"
+          min={0}
+          inputMode="numeric"
+          value={mins}
+          aria-label={`${label}, minutes`}
+          onChange={(e) => onChange(Math.max(0, Math.floor(Number(e.target.value) || 0)) * 60 + secs)}
+        />
+        <span className="text-xs text-parch-500">min</span>
+        <Input
+          type="number"
+          min={0}
+          max={59}
+          inputMode="numeric"
+          value={secs}
+          aria-label={`${label}, seconds`}
+          onChange={(e) => onChange(mins * 60 + Math.min(Math.max(Math.floor(Number(e.target.value) || 0), 0), 59))}
+        />
+        <span className="text-xs text-parch-500">sec</span>
+      </div>
+    </FieldBlock>
   )
 }
 

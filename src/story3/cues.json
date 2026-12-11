@@ -1,0 +1,127 @@
+{
+  "total": 169.33,
+  "scenes": [
+    {
+      "n": 1,
+      "start": 0.0,
+      "seconds": 23.92
+    },
+    {
+      "n": 2,
+      "start": 23.92,
+      "seconds": 41.92
+    },
+    {
+      "n": 3,
+      "start": 65.84,
+      "seconds": 31.08
+    },
+    {
+      "n": 4,
+      "start": 96.92,
+      "seconds": 48.2
+    },
+    {
+      "n": 5,
+      "start": 145.12,
+      "seconds": 24.21
+    }
+  ],
+  "lines": {
+    "so": {
+      "scene": 1,
+      "at": 3.0,
+      "dur": 2.9
+    },
+    "dead": {
+      "scene": 1,
+      "at": 7.3,
+      "dur": 5.13
+    },
+    "sleeps": {
+      "scene": 1,
+      "at": 13.63,
+      "dur": 2.99
+    },
+    "touching": {
+      "scene": 1,
+      "at": 18.22,
+      "dur": 2.71
+    },
+    "foolish": {
+      "scene": 2,
+      "at": 3.0,
+      "dur": 6.4
+    },
+    "prepared": {
+      "scene": 2,
+      "at": 11.0,
+      "dur": 7.05
+    },
+    "split": {
+      "scene": 2,
+      "at": 19.84,
+      "dur": 7.85
+    },
+    "fortynine": {
+      "scene": 2,
+      "at": 29.3,
+      "dur": 8.62
+    },
+    "ministry": {
+      "scene": 3,
+      "at": 3.0,
+      "dur": 6.03
+    },
+    "same": {
+      "scene": 3,
+      "at": 10.63,
+      "dur": 8.32
+    },
+    "once": {
+      "scene": 3,
+      "at": 20.56,
+      "dur": 7.52
+    },
+    "tell": {
+      "scene": 4,
+      "at": 3.5,
+      "dur": 2.69
+    },
+    "loyalty": {
+      "scene": 4,
+      "at": 8.19,
+      "dur": 4.68
+    },
+    "everyteam": {
+      "scene": 4,
+      "at": 14.87,
+      "dur": 14.18
+    },
+    "notknow": {
+      "scene": 4,
+      "at": 31.05,
+      "dur": 4.84
+    },
+    "hosts": {
+      "scene": 4,
+      "at": 37.69,
+      "dur": 7.01
+    },
+    "trust": {
+      "scene": 5,
+      "at": 3.0,
+      "dur": 5.74
+    },
+    "fail": {
+      "scene": 5,
+      "at": 10.54,
+      "dur": 4.49
+    },
+    "begin": {
+      "scene": 5,
+      "at": 17.23,
+      "dur": 0.97
+    }
+  }
+}

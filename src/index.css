@@ -671,3 +671,165 @@ textarea {
     animation: none !important;
   }
 }
+
+/* ------------------------------------------------------------------ side menu */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.animate-drawer-in {
+  animation: drawer-in 0.22s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-drawer-in {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ rich text (clues, missions) */
+.rich > * + * {
+  margin-top: 0.6em;
+}
+.rich h2 {
+  font-family: var(--font-display);
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rich h3 {
+  font-size: 1.08em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rich ul,
+.rich ol {
+  padding-left: 1.4em;
+}
+.rich ul {
+  list-style: disc;
+}
+.rich ol {
+  list-style: decimal;
+}
+.rich li + li {
+  margin-top: 0.2em;
+}
+.rich blockquote {
+  border-left: 3px solid currentColor;
+  padding-left: 0.8em;
+  font-style: italic;
+  opacity: 0.85;
+}
+.rich a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rich hr {
+  border: 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.3;
+  margin: 0.9em 0;
+}
+.rich img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.7em auto;
+  border-radius: 0.4rem;
+}
+.rich strong,
+.rich b {
+  font-weight: 700;
+}
+
+/* the editor shares the look, on a dark field */
+.rich-editor:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ the story: nothing behind the film */
+html.story-clean .-z-10 {
+  display: none;
+}
+html.story-clean .story-map .bottom-4.right-4 {
+  display: none;
+}
+html.story-transparent,
+html.story-transparent body {
+  background: transparent !important;
+}
+
+/* ------------------------------------------------------------------ timed missions */
+/* the whole screen flares gold three times when the mission time starts */
+@keyframes mission-flash {
+  0% {
+    opacity: 0;
+  }
+  7% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 0.2;
+  }
+  36% {
+    opacity: 0.9;
+  }
+  52% {
+    opacity: 0.15;
+  }
+  66% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mission-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+    letter-spacing: 0.4em;
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  32% {
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.animate-mission-flash {
+  animation: mission-flash 3.2s ease-out both;
+}
+.animate-mission-pop {
+  animation: mission-pop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes clock-urgent {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.animate-clock-urgent {
+  animation: clock-urgent 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-mission-flash,
+  .animate-mission-pop,
+  .animate-clock-urgent {
+    animation: none;
+  }
+}

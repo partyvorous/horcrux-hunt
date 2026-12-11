@@ -90,6 +90,19 @@ export interface PlayerLocation {
   points_awarded: number | null
   skip_count: number
   hints: PlayerHint[]
+  /** why a skipped location is skipped: the team skipped the challenge itself (sealed for good), or skipped it to open a later clue */
+  skip_kind?: 'challenge' | 'clue' | null
+  /** the wait here for a team arriving now; sent only to a team holding the wait-time power */
+  wait?: WaitInfo | null
+}
+
+export interface WaitInfo {
+  /** estimated minutes before a team arriving now would be served; 0 means no wait */
+  minutes: number
+  /** teams being served right now */
+  serving: number
+  /** teams waiting in the queue */
+  waiting: number
 }
 
 export interface ActiveAttempt {
@@ -106,7 +119,21 @@ export interface ActiveAttempt {
   priority: boolean
   /** true when arrival is checked against GPS */
   verify: boolean
-  mission: { title: string; details: string } | null
+  mission: ActiveMission | null
+}
+
+/** The mission of the team being served, with its clock when the mission is timed. */
+export interface ActiveMission {
+  title: string
+  /** a timed mission's details come only once the team has revealed it (null before that) */
+  details: string | null
+  timed: boolean
+  reading_seconds: number
+  mission_seconds: number
+  started_at: string | null
+  reading_ends_at: string | null
+  mission_ends_at: string | null
+  server_now: string
 }
 
 export interface ReachInfo {
@@ -126,14 +153,20 @@ export interface ReachResult {
 
 export interface PlayerPower {
   id: string
-  key: 'early_unlock' | 'free_hint' | 'snatch' | 'freeze' | 'skip_queue' | 'death_eaters' | 'head_start'
+  /** a built-in key (see BuiltinPowerKey) or custom_xxxxxxxx for a power the control room made */
+  key: string
   name: string
   description: string
+  /** the stone colour of a custom power */
+  color?: string | null
+  is_custom?: boolean
   uses_left: number
   uses_total: number
 }
 
 export interface PlayerState {
+  /** the server's clock when this was read */
+  server_now?: string
   member: { id: string; name: string; phone: string }
   team: {
     id: string
@@ -275,11 +308,17 @@ export interface VolunteerTeamRow {
   frozen: boolean
   freeze_until: string | null
   priority: boolean
+  /** a timed mission: when the team revealed it and the two deadlines (null until revealed) */
+  mission_started_at?: string | null
+  reading_ends_at?: string | null
+  mission_ends_at?: string | null
   /** the team's Death Eater, when one has been entered */
   death_eater?: string | null
 }
 
 export interface VolunteerState {
+  /** the server's clock when this was read */
+  server_now?: string
   volunteer: { id: string; name: string }
   location: {
     id: string
@@ -291,6 +330,10 @@ export interface VolunteerState {
     mission_details: string
     expected_minutes: number
     max_points: number
+    /** a timed mission: teams have a reading time, then a mission time */
+    timed?: boolean
+    reading_seconds?: number
+    mission_seconds?: number
     /** Death Eater tasks tied to this location: completing a team then asks about sabotage */
     death_eater_tasks?: { id: string; title: string; description: string }[]
   } | null
@@ -337,6 +380,10 @@ export interface LocationSecretRow {
   mission_details: string
   expected_minutes: number
   max_points: number
+  /** false = no time limit. When true the mission has a reading time and then a mission time. */
+  timed: boolean
+  reading_seconds: number
+  mission_seconds: number
 }
 export interface HintRow {
   id: string
@@ -386,14 +433,30 @@ export interface VolunteerRow {
   phone: string
   location_id: string | null
 }
+/** The powers every event starts with. Custom powers have their own keys (custom_xxxxxxxx). */
+export type BuiltinPowerKey =
+  | 'early_unlock'
+  | 'free_hint'
+  | 'snatch'
+  | 'freeze'
+  | 'skip_queue'
+  | 'death_eaters'
+  | 'head_start'
+  | 'wait_times'
+
 export interface PowerRow {
   id: string
   event_id: string
-  key: 'early_unlock' | 'free_hint' | 'snatch' | 'freeze' | 'skip_queue' | 'death_eaters' | 'head_start'
+  key: string
   name: string
   description: string
   default_price: number
   default_uses: number
+  /** the stone colour (custom powers only) */
+  color: string | null
+  is_custom: boolean
+  /** the Auction tab runs through the powers where this is on */
+  in_auction: boolean
 }
 export interface TeamPowerRow {
   id: string
@@ -432,6 +495,10 @@ export interface StateRow {
   serving_at: string | null
   completed_at: string | null
   points_awarded: number | null
+  /** for a skipped location: skipped by the team itself ('challenge') or to open a later clue ('clue') */
+  skip_kind: 'challenge' | 'clue' | null
+  skipped_at: string | null
+  updated_at: string
 }
 
 // ---------------------------------------------------------------- Marauder's Map
@@ -478,7 +545,7 @@ export interface PowerAuctionRow {
 }
 
 /** The usual running order of the built-in powers. */
-export const POWER_ORDER: PowerRow['key'][] = [
+export const POWER_ORDER: string[] = [
   'early_unlock',
   'free_hint',
   'snatch',
@@ -486,4 +553,14 @@ export const POWER_ORDER: PowerRow['key'][] = [
   'skip_queue',
   'death_eaters',
   'head_start',
+  'wait_times',
 ]
+
+/** Built-in powers first in their usual order, then the control room's own by title. */
+export function byPowerOrder(a: { key: string; name: string }, b: { key: string; name: string }) {
+  const rank = (k: string) => {
+    const i = POWER_ORDER.indexOf(k)
+    return i === -1 ? POWER_ORDER.length : i
+  }
+  return rank(a.key) - rank(b.key) || a.name.localeCompare(b.name)
+}

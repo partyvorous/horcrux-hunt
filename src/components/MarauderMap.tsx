@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { MapSnapshot, MapTeam } from '../lib/types'
 import { parseArea } from '../lib/mapConfig'
 import { useLive } from '../lib/useLive'
+import { CloseIcon } from './icons'
 import { InkMap } from './InkMap'
 import type { ProjectFn } from './InkMap'
 
@@ -305,9 +306,11 @@ export function MarauderMap({
         {onClose && (
           <button
             onClick={close}
-            className="ink-text rounded-sm border border-[#2a1a0b]/70 bg-[#e6d3a3]/90 px-3 py-1 text-sm hover:bg-[#d4bd85]"
+            aria-label="Close the map"
+            title="Close the map"
+            className="flex h-8 w-8 items-center justify-center rounded-sm border border-[#2a1a0b]/70 bg-[#e6d3a3]/90 text-[#2a1a0b] hover:bg-[#d4bd85]"
           >
-            Mischief managed
+            <CloseIcon width={18} height={18} strokeWidth={2.2} />
           </button>
         )}
       </div>

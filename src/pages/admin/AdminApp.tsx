@@ -1,5 +1,7 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { NotificationCenter } from '../../components/NotificationCenter'
+import { MenuButton, MenuDivider, MenuItem, SideMenu } from '../../components/SideMenu'
 import { Badge, Brand, Button, Select, SoundBanner, Spinner, ToastStack, cx } from '../../components/ui'
 import { q } from '../../lib/adminData'
 import { rpc, supabase } from '../../lib/supabase'
@@ -63,6 +65,9 @@ function Shell({ email }: { email: string }) {
   )
   const { toasts, dismiss } = useNotificationFeed(admin, { storageKey: `hunt.notified.admin.${event?.id ?? 'none'}` })
   const { run } = useAction()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   return (
     <div className="min-h-screen">
@@ -102,14 +107,14 @@ function Shell({ email }: { email: string }) {
       />
 
       <header className="sticky top-0 z-30 border-b border-gold-400/15 bg-ink-950/92 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <Brand align="left" small />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             {event && (
               <Select
                 value={event.id}
                 onChange={(e) => setEventId(e.target.value)}
-                className="!w-auto !py-1.5 text-xs"
+                className="hidden !w-auto !py-1.5 text-xs md:block"
                 aria-label="Event"
               >
                 {events.map((e) => (
@@ -120,15 +125,18 @@ function Shell({ email }: { email: string }) {
                 ))}
               </Select>
             )}
-            {event && liveEvent?.id === event.id ? <Badge tone="green">Live</Badge> : <Badge tone="grey">Not live</Badge>}
+            <span className="hidden md:inline">
+              {event && liveEvent?.id === event.id ? <Badge tone="green">Live</Badge> : <Badge tone="grey">Not live</Badge>}
+            </span>
             <NotificationCenter items={admin} storageKey={`hunt.read.admin.${event?.id ?? 'none'}`} />
-            <span className="hidden text-xs text-parch-500 sm:inline">{email}</span>
-            <Button variant="ghost" size="sm" onClick={() => void supabase.auth.signOut()}>
+            <span className="hidden text-xs text-parch-500 lg:inline">{email}</span>
+            <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => void supabase.auth.signOut()}>
               Sign out
             </Button>
+            <MenuButton className="md:hidden" onClick={() => setMenuOpen(true)} />
           </div>
         </div>
-        <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-3 pb-2">
+        <nav className="mx-auto hidden max-w-7xl gap-1 overflow-x-auto px-3 pb-2 md:flex">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
@@ -146,6 +154,43 @@ function Shell({ email }: { email: string }) {
           ))}
         </nav>
       </header>
+
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title="Control Room" subtitle={email}>
+        {event && (
+          <div className="space-y-2 px-1 pb-2">
+            <Select value={event.id} onChange={(e) => setEventId(e.target.value)} aria-label="Event">
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                  {e.is_active ? ' · LIVE' : ''}
+                </option>
+              ))}
+            </Select>
+            {liveEvent?.id === event.id ? <Badge tone="green">Live</Badge> : <Badge tone="grey">Not live</Badge>}
+          </div>
+        )}
+        <MenuDivider />
+        {NAV.map((n) => (
+          <MenuItem
+            key={n.to}
+            label={n.label}
+            active={n.end ? pathname === n.to : pathname.startsWith(n.to)}
+            onClick={() => {
+              setMenuOpen(false)
+              navigate(n.to)
+            }}
+          />
+        ))}
+        <MenuDivider />
+        <MenuItem
+          danger
+          label="Sign out"
+          onClick={() => {
+            setMenuOpen(false)
+            void supabase.auth.signOut()
+          }}
+        />
+      </SideMenu>
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {loading ? (

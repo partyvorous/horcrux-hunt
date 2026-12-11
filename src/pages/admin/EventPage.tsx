@@ -154,7 +154,8 @@ export function EventPage() {
             {confirm?.kind === 'reset' && (
               <p>
                 This erases all points, progress, queues, hints used, powers bought and notifications for this event.
-                Teams, passwords, clues and settings are kept. Export the standings first if you need them.
+                Every player is also removed from their team, so the roster starts empty and everyone logs in again. Teams,
+                passwords, clues and settings are kept. Export the standings first if you need them.
               </p>
             )}
             {confirm?.kind === 'delete' && (

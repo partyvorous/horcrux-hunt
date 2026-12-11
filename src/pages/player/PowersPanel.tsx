@@ -90,8 +90,14 @@ export function PowersPanel({
           </div>
         )
       }
-      case 'death_eaters':
-      case 'head_start':
+      case 'wait_times':
+        return (
+          <p className="text-xs text-parch-500">
+            Always active. The wait at each location shows on its clue, and updates by itself. Nothing to press.
+          </p>
+        )
+      default:
+        // death_eaters, head_start and the powers the control room made: honoured in person
         return <p className="text-xs italic text-gold-300/80">Honoured in person by the organisers.</p>
     }
   }
@@ -108,13 +114,17 @@ export function PowersPanel({
         <ul className="space-y-3">
           {powers.map((p) => (
             <li key={p.id} className="flex gap-3 rounded-lg border border-ink-600 bg-ink-900/60 p-3">
-              <PowerEmblem kind={p.key} rem={3} />
+              <PowerEmblem kind={p.key} color={p.is_custom ? p.color : null} rem={3} />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-sm uppercase tracking-[0.1em] text-gold-300">{p.name}</span>
-                  <Badge tone={p.uses_left > 0 ? 'gold' : 'grey'}>
-                    {p.uses_left}/{p.uses_total} left
-                  </Badge>
+                  {p.key === 'wait_times' ? (
+                    <Badge tone={p.uses_left > 0 ? 'gold' : 'grey'}>{p.uses_left > 0 ? 'Always active' : 'Inactive'}</Badge>
+                  ) : (
+                    <Badge tone={p.uses_left > 0 ? 'gold' : 'grey'}>
+                      {p.uses_left}/{p.uses_total} left
+                    </Badge>
+                  )}
                 </div>
                 <p className="text-xs leading-snug text-parch-300">{p.description}</p>
                 {action(p)}

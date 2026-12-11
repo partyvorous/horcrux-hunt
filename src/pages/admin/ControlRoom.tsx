@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, CrownIcon, SnowIcon, WhatsAppIcon } from '../../components/icons'
-import { Badge, Button, Card, ConfirmModal, SectionTitle, cx } from '../../components/ui'
+import { Badge, Button, Card, ConfirmModal, Field, Input, Modal, Notice, SectionTitle, cx } from '../../components/ui'
 import { q } from '../../lib/adminData'
 import { rpc, supabase } from '../../lib/supabase'
 import type { ClusterRow, LocationRow, StandingRow, StateRow, TeamRow, VolunteerRow } from '../../lib/types'
@@ -17,7 +17,7 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
   const { data, refresh, error: loadError } = useLive(
     async () => {
       await rpc('admin_tick') // lifts any freeze whose time is up before we read
-      const [clusters, locations, standings, states, volunteers, teams] = await Promise.all([
+      const [clusters, locations, standings, states, volunteers, teams, skipped] = await Promise.all([
         q<ClusterRow[]>(supabase.from('clusters').select('*').eq('event_id', eventId).order('position')),
         q<LocationRow[]>(supabase.from('locations').select('*').eq('event_id', eventId).order('position')),
         q<StandingRow[]>(supabase.from('team_standings').select('*').eq('event_id', eventId)),
@@ -26,14 +26,18 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
         ),
         q<VolunteerRow[]>(supabase.from('volunteers').select('id,name,phone,location_id')),
         q<TeamRow[]>(supabase.from('teams').select('*').eq('event_id', eventId)),
+        // challenges and clues teams skipped (skip_kind and skipped_at come from migration 0028)
+        q<StateRow[]>(supabase.from('team_location_state').select('*').eq('event_id', eventId).eq('status', 'skipped')),
       ])
-      return { clusters, locations, standings, states, volunteers, teams }
+      return { clusters, locations, standings, states, volunteers, teams, skipped }
     },
     ['ops', 'global'],
     { pollMs: 10000, minGapMs: 3000 },
   )
   const { busy, error, run } = useAction()
   const [confirmCluster, setConfirmCluster] = useState<ClusterRow | 'offline' | null>(null)
+  const [unlocking, setUnlocking] = useState<StateRow | null>(null)
+  const [unlockPoints, setUnlockPoints] = useState('')
 
   const clusters = data?.clusters ?? []
   const active = clusters.find((c) => c.is_active) ?? null
@@ -52,6 +56,30 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
   const arrivals = states
     .filter((s) => s.status === 'heading')
     .sort((a, b) => Number(b.help_requested) - Number(a.help_requested) || String(a.heading_at).localeCompare(String(b.heading_at)))
+
+  // every skipped location, challenges the teams skipped themselves first, then the newest
+  const skipped = useMemo(
+    () =>
+      [...(data?.skipped ?? [])].sort(
+        (a, b) =>
+          Number((b.skip_kind ?? 'clue') === 'challenge') - Number((a.skip_kind ?? 'clue') === 'challenge') ||
+          String(b.skipped_at ?? b.updated_at).localeCompare(String(a.skipped_at ?? a.updated_at)),
+      ),
+    [data?.skipped],
+  )
+  const skippedChallenges = skipped.filter((s) => s.skip_kind === 'challenge').length
+  const pointsOf = useMemo(() => new Map((data?.standings ?? []).map((t) => [t.team_id, t.points])), [data?.standings])
+  const unlockValue = Number(unlockPoints)
+  const unlockOk = unlockPoints.trim() !== '' && Number.isInteger(unlockValue) && unlockValue >= 0
+
+  async function unlockSkipped() {
+    if (!unlocking || !unlockOk) return
+    const s = unlocking
+    const res = await act(`unlock:${s.id}`, () =>
+      rpc('admin_unlock_skipped', { p_team: s.team_id, p_location: s.location_id, p_points: unlockValue }),
+    )
+    if (res !== undefined) setUnlocking(null)
+  }
 
   async function reorder(locationId: string, ids: string[], from: number, dir: -1 | 1) {
     const next = [...ids]
@@ -220,6 +248,47 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
           </Card>
 
           <Card className="space-y-3 p-4">
+            <SectionTitle aside={<Badge tone={skippedChallenges > 0 ? 'red' : 'grey'}>{skippedChallenges} skipped by teams</Badge>}>
+              Skipped challenges
+            </SectionTitle>
+            <p className="text-xs text-parch-500">
+              A team that skips a challenge can never open it again. If a volunteer was meant to be there, unlock it for
+              the team and take off the points you decide.
+            </p>
+            {skipped.length === 0 && <p className="text-sm text-parch-500">No team has skipped anything.</p>}
+            {skipped.map((s) => {
+              const loc = data?.locations.find((l) => l.id === s.location_id)
+              const cluster = clusters.find((c) => c.id === loc?.cluster_id)
+              const challenge = s.skip_kind === 'challenge'
+              return (
+                <div key={s.id} className="space-y-2 rounded-md border border-ink-600 bg-ink-900/60 px-3 py-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm text-parch-50">{teamName.get(s.team_id) ?? '?'}</div>
+                      <div className="truncate text-xs text-parch-500">
+                        {loc?.name ?? 'A removed location'}
+                        {cluster ? ` · ${cluster.name}` : ''}
+                      </div>
+                      <div className="text-xs text-parch-500">{skippedWhen(s.skipped_at ?? s.updated_at)}</div>
+                    </div>
+                    <Badge tone={challenge ? 'red' : 'grey'}>{challenge ? 'Skipped the challenge' : 'Skipped to open a later clue'}</Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setUnlockPoints('')
+                      setUnlocking(s)
+                    }}
+                  >
+                    Unlock for this team
+                  </Button>
+                </div>
+              )
+            })}
+          </Card>
+
+          <Card className="space-y-3 p-4">
             <SectionTitle>Leaderboard</SectionTitle>
             <ol className="space-y-1.5">
               {ranked.length === 0 && <li className="text-sm text-parch-500">No teams yet.</li>}
@@ -254,6 +323,47 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
         </section>
       </div>
 
+      <Modal
+        open={unlocking !== null}
+        onClose={() => setUnlocking(null)}
+        title={unlocking ? `Unlock for ${teamName.get(unlocking.team_id) ?? 'this team'}?` : ''}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setUnlocking(null)}>
+              Cancel
+            </Button>
+            <Button loading={busy === `unlock:${unlocking?.id}`} disabled={!unlockOk} onClick={() => void unlockSkipped()}>
+              {unlockOk ? `Unlock and deduct ${unlockValue} points` : 'Unlock'}
+            </Button>
+          </>
+        }
+      >
+        {unlocking && (
+          <div className="space-y-3">
+            <p className="text-sm text-parch-100">
+              <strong className="text-parch-50">{data?.locations.find((l) => l.id === unlocking.location_id)?.name ?? 'This location'}</strong>{' '}
+              returns to {teamName.get(unlocking.team_id) ?? 'the team'} as an open clue, and they can attempt it again.
+            </p>
+            <Field
+              label="Points to deduct"
+              hint={`Whole number, 0 or more. ${teamName.get(unlocking.team_id) ?? 'The team'} has ${pointsOf.get(unlocking.team_id) ?? 0} points now.`}
+            >
+              <Input
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                autoFocus
+                value={unlockPoints}
+                onChange={(e) => setUnlockPoints(e.target.value)}
+                placeholder="For example 40"
+              />
+            </Field>
+            {error && <Notice tone="error">{error}</Notice>}
+          </div>
+        )}
+      </Modal>
+
       <ConfirmModal
         open={confirmCluster !== null}
         title={confirmCluster === 'offline' ? 'Close the live cluster?' : `Make ${confirmCluster?.name} live?`}
@@ -275,6 +385,13 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
       />
     </div>
   )
+}
+
+/** "12 Dec, 14:05" for when a team skipped. */
+function skippedWhen(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return `Skipped ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`
 }
 
 function Row({

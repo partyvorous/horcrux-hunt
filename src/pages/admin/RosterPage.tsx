@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Button, Card, Field, Input, Modal } from '../../components/ui'
+import { Badge, Button, Card, ConfirmModal, Field, Input, Modal } from '../../components/ui'
 import { rpc } from '../../lib/supabase'
 import type { Roster, RosterMember, RosterTeam } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
@@ -43,6 +43,7 @@ function Inner({ eventId, eventName }: { eventId: string; eventName: string }) {
   const { busy, error, run } = useAction()
   const [reasonFor, setReasonFor] = useState<ReasonTarget | null>(null)
   const [reason, setReason] = useState('')
+  const [removing, setRemoving] = useState<{ member: RosterMember; team: RosterTeam } | null>(null)
 
   const teams = data?.teams ?? []
   const anyChecking = teams.some((t) => t.checking)
@@ -54,6 +55,13 @@ function Inner({ eventId, eventName }: { eventId: string; eventName: string }) {
     const res = await run(key, () => rpc(fn, args))
     if (res !== undefined) await refresh()
     return res !== undefined
+  }
+
+  async function confirmRemove() {
+    if (!removing) return
+    const id = removing.member.id
+    setRemoving(null)
+    await act(`remove:${id}`, 'admin_remove_member', { p_member: id })
   }
 
   async function confirmHold() {
@@ -199,6 +207,15 @@ function Inner({ eventId, eventName }: { eventId: string; eventName: string }) {
                   <span className="w-20 text-right text-xs text-parch-500">
                     {m.status === 'untracked' ? '' : ago(m.last_ping_at, now)}
                   </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={busy === `remove:${m.id}`}
+                    title={`Remove ${m.name} from ${t.name}`}
+                    onClick={() => setRemoving({ member: m, team: t })}
+                  >
+                    Remove
+                  </Button>
                   {m.excuse && (
                     <span className="flex w-full items-center justify-between gap-2 text-xs text-parch-300">
                       {m.excuse}
@@ -213,6 +230,24 @@ function Inner({ eventId, eventName }: { eventId: string; eventName: string }) {
           </Card>
         ))}
       </div>
+
+      <ConfirmModal
+        open={Boolean(removing)}
+        danger
+        title={removing ? `Remove ${removing.member.name}?` : ''}
+        body={
+          removing && (
+            <>
+              <strong className="text-gold-300">{removing.member.name}</strong> is taken off{' '}
+              <strong className="text-gold-300">{removing.team.name}</strong> and logged out of the app. Their number is free
+              to join again, here or in another team. Their teammates are told.
+            </>
+          )
+        }
+        confirmLabel="Remove"
+        onClose={() => setRemoving(null)}
+        onConfirm={() => void confirmRemove()}
+      />
 
       <Modal
         open={Boolean(reasonFor)}

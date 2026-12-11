@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { ExternalIcon, MapIcon, NavIcon, SwapIcon } from '../../components/icons'
+import { MapIcon, NavIcon, SwapIcon } from '../../components/icons'
 import { MapOverlay } from '../../components/MapOverlay'
 import { NotificationCenter } from '../../components/NotificationCenter'
+import { RichText } from '../../components/RichText'
+import { MenuButton, MenuDivider, MenuItem, SideMenu } from '../../components/SideMenu'
 import {
   Badge,
   Brand,
@@ -16,10 +18,11 @@ import {
   SoundBanner,
   ToastStack,
 } from '../../components/ui'
+import { syncServerClock } from '../../lib/serverClock'
 import { rpc } from '../../lib/supabase'
 import type { MapSnapshot, VolunteerState, VolunteerTeamRow } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
-import { useCountdown } from '../../lib/useCountdown'
+import { formatClock, formatDuration, missionClockAt, useCountdown, useServerNow } from '../../lib/useCountdown'
 import { useLive } from '../../lib/useLive'
 import { useNotificationFeed } from '../../lib/useNotificationFeed'
 
@@ -46,6 +49,15 @@ export function VolunteerDashboard({
     [...queue].sort((a, b) => (a.queue_pos ?? 0) - (b.queue_pos ?? 0)).map((t, i) => [t.team_id, i + 1] as const),
   )
   const activeQueue = queue.filter((t) => !t.frozen)
+  // only the team at the front of the line can be served: a team that skipped the queue first, then queue order
+  const nextInLine = [...activeQueue].sort(
+    (a, b) => Number(b.priority) - Number(a.priority) || (a.queue_pos ?? 0) - (b.queue_pos ?? 0),
+  )[0]
+
+  // a timed mission counts down for each team being served, on the server's clock
+  const timedLocation = Boolean(location.timed)
+  const ticking = serving.some((t) => timedLocation || t.mission_started_at)
+  const now = useServerNow(ticking)
 
   const { busy, error, setError, run } = useAction()
   const [completing, setCompleting] = useState<VolunteerTeamRow | null>(null)
@@ -55,6 +67,7 @@ export function VolunteerDashboard({
   const deTasks = location.death_eater_tasks ?? []
   const [confirmSwitch, setConfirmSwitch] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const { toasts, dismiss } = useNotificationFeed(state.notifications, {
     storageKey: `hunt.notified.vol.${state.volunteer.id}.${location.id}`,
@@ -99,43 +112,33 @@ export function VolunteerDashboard({
           <Brand align="left" small />
           <div className="flex items-center gap-2">
             <NotificationCenter items={state.notifications} storageKey={`hunt.read.vol.${state.volunteer.id}.${location.id}`} />
-            <Button variant="secondary" size="sm" onClick={() => setMapOpen(true)}>
-              <MapIcon width={15} height={15} /> Map
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onLogout}>
-              Sign out
-            </Button>
+            <MenuButton onClick={() => setMenuOpen(true)} />
           </div>
         </div>
-        <div className="space-y-3 border-t border-gold-400/10 px-4 py-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[10px] uppercase tracking-[0.22em] text-parch-500">
-                {location.cluster_name} · {state.volunteer.name}
-              </div>
-              <h1 className="truncate font-display text-xl text-gold-300">{location.name}</h1>
-            </div>
-            <Button variant="secondary" size="sm" onClick={() => setConfirmSwitch(true)}>
-              <SwapIcon width={14} height={14} /> Switch location
-            </Button>
+        <div className="flex items-center justify-between gap-3 border-t border-gold-400/10 px-4 py-2.5">
+          <div className="min-w-0">
+            <div className="truncate text-[10px] uppercase tracking-[0.22em] text-parch-500">{location.cluster_name}</div>
+            <h1 className="truncate font-display text-xl leading-tight text-gold-300">{location.name}</h1>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {location.map_url && (
               <a
                 href={location.map_url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-md bg-gold-400 px-3 py-2 text-sm font-medium text-ink-950 hover:bg-gold-300"
+                aria-label="Navigate in Google Maps"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-gold-400 px-3 text-sm font-medium text-ink-950 hover:bg-gold-300"
               >
-                <NavIcon width={16} height={16} /> Navigate in Google Maps <ExternalIcon width={14} height={14} />
+                <NavIcon width={16} height={16} /> Navigate
               </a>
             )}
             <Button
+              size="sm"
               variant={location.overloaded ? 'danger' : 'secondary'}
               loading={busy === 'overload'}
               onClick={() => void act('overload', () => rpc('volunteer_overload', { p_token: token, p_on: !location.overloaded }))}
             >
-              {location.overloaded ? 'Clear overload' : 'Notify overload'}
+              {location.overloaded ? 'Clear overload' : 'Overload'}
             </Button>
           </div>
         </div>
@@ -159,10 +162,20 @@ export function VolunteerDashboard({
           </summary>
           <div className="mt-3 space-y-2">
             <div className="font-display text-lg text-parch-50">{location.mission_title || 'Untitled mission'}</div>
-            <p className="whitespace-pre-line text-sm text-parch-300">{location.mission_details || 'No details set.'}</p>
+            {location.mission_details ? (
+              <RichText html={location.mission_details} className="text-sm text-parch-300" />
+            ) : (
+              <p className="text-sm text-parch-300">No details set.</p>
+            )}
             <p className="text-xs text-parch-500">
               About {location.expected_minutes} min per team · suggested max {location.max_points} pts
             </p>
+            {location.timed && (
+              <p className="text-xs text-parch-500">
+                Timed mission: {(location.reading_seconds ?? 0) > 0 ? `${formatDuration(location.reading_seconds ?? 0)} to read, then ` : ''}
+                {formatDuration(location.mission_seconds ?? 0)} to complete. The clock starts when the team reveals the mission.
+              </p>
+            )}
           </div>
         </details>
 
@@ -175,7 +188,11 @@ export function VolunteerDashboard({
             <Card key={t.team_id} className="space-y-3 border-gold-400/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="font-display text-lg text-parch-50">{t.name}</div>
-                <Badge tone="gold">Challenge revealed to team</Badge>
+                {timedLocation || t.mission_started_at ? (
+                  <ServingClock team={t} now={now} />
+                ) : (
+                  <Badge tone="gold">Challenge revealed to team</Badge>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -213,6 +230,7 @@ export function VolunteerDashboard({
                 minutes={t.frozen ? undefined : (serving.length + (activeQueue.indexOf(t))) * location.expected_minutes}
                 returnsTo={t.frozen ? realPlace.get(t.team_id) : undefined}
                 onExpire={() => void refresh()}
+                canServe={t.team_id === nextInLine?.team_id}
                 onServe={() => void act(`serve:${t.team_id}`, () => rpc('volunteer_serve', { p_token: token, p_team: t.team_id }))}
               />
             ))}
@@ -227,9 +245,8 @@ export function VolunteerDashboard({
               <TeamRow
                 key={t.team_id}
                 team={t}
-                busy={busy === `serve:${t.team_id}`}
+                busy={false}
                 onExpire={() => void refresh()}
-                onServe={() => void act(`serve:${t.team_id}`, () => rpc('volunteer_serve', { p_token: token, p_team: t.team_id }))}
               />
             ))}
           </ul>
@@ -320,6 +337,36 @@ export function VolunteerDashboard({
         </div>
       </Modal>
 
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={state.volunteer.name} subtitle={`${location.cluster_name} · ${location.name}`}>
+        <MenuItem
+          icon={<MapIcon width={20} height={20} />}
+          label="The Marauder's Map"
+          hint="See where every team is walking"
+          onClick={() => {
+            setMenuOpen(false)
+            setMapOpen(true)
+          }}
+        />
+        <MenuItem
+          icon={<SwapIcon width={20} height={20} />}
+          label="Switch location"
+          hint="Leave this location and pick another"
+          onClick={() => {
+            setMenuOpen(false)
+            setConfirmSwitch(true)
+          }}
+        />
+        <MenuDivider />
+        <MenuItem
+          danger
+          label="Sign out"
+          onClick={() => {
+            setMenuOpen(false)
+            onLogout()
+          }}
+        />
+      </SideMenu>
+
       {mapOpen && (
         <MapOverlay
           fetchSnapshot={() => rpc<MapSnapshot>('volunteer_map', { p_token: token })}
@@ -342,6 +389,29 @@ export function VolunteerDashboard({
   )
 }
 
+/** Where a team stands on a timed mission: not started, reading, on the mission, or out of time. */
+function ServingClock({ team, now }: { team: VolunteerTeamRow; now: number }) {
+  const clock = missionClockAt(
+    { started_at: team.mission_started_at ?? null, reading_ends_at: team.reading_ends_at ?? null, mission_ends_at: team.mission_ends_at ?? null },
+    now,
+  )
+  if (clock.phase === 'unstarted') return <Badge tone="grey">Not started</Badge>
+  if (clock.phase === 'over') return <Badge tone="red">Time is up</Badge>
+  const left = clock.secondsLeft ?? 0
+  if (clock.phase === 'reading') {
+    return (
+      <Badge tone="blue">
+        Reading · <span className="tabular-nums">{formatClock(left)}</span>
+      </Badge>
+    )
+  }
+  return (
+    <Badge tone={left <= 60 ? 'red' : 'gold'}>
+      Mission · <span className="tabular-nums">{formatClock(left)}</span>
+    </Badge>
+  )
+}
+
 function FreezeTag({ until, returnsTo, onExpire }: { until: string | null; returnsTo?: number; onExpire: () => void }) {
   const { label } = useCountdown(until, onExpire)
   return (
@@ -359,6 +429,7 @@ function TeamRow({
   minutes,
   returnsTo,
   onExpire,
+  canServe = false,
   onServe,
 }: {
   team: VolunteerTeamRow
@@ -368,7 +439,10 @@ function TeamRow({
   /** a frozen queued team's real place, restored when the freeze ends */
   returnsTo?: number
   onExpire: () => void
-  onServe: () => void
+  /** this team is at the front of the line, so the volunteer may serve it */
+  canServe?: boolean
+  /** absent for teams still on the way: they cannot be served until they have reached */
+  onServe?: () => void
 }) {
   return (
     <li
@@ -391,13 +465,22 @@ function TeamRow({
           {team.frozen && <FreezeTag until={team.freeze_until} returnsTo={returnsTo} onExpire={onExpire} />}
         </div>
       </div>
-      <Button size="sm" loading={busy} disabled={team.frozen} onClick={onServe}>
-        Serve
-      </Button>
+      {onServe && canServe && !team.frozen && (
+        <Button size="sm" loading={busy} onClick={onServe}>
+          Serve
+        </Button>
+      )}
+      {onServe && !canServe && !team.frozen && <span className="shrink-0 text-xs text-parch-500">Waiting</span>}
     </li>
   )
 }
 
 export function useVolunteerState(token: string) {
-  return useLive(() => rpc<VolunteerState>('volunteer_state', { p_token: token }), ['ops'])
+  return useLive(async () => {
+    const sentAt = Date.now()
+    const state = await rpc<VolunteerState>('volunteer_state', { p_token: token })
+    // timed missions count against the server's clock, not this phone's
+    syncServerClock(state.server_now, sentAt)
+    return state
+  }, ['ops'])
 }

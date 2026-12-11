@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { POWER_COLORS, PowerEmblem, PowerGem } from './PowerEmblem'
+import { PowerEmblem, PowerGem, powerColor } from './PowerEmblem'
 import { Candle, Emblem } from './ui'
 import type { PowerRow } from '../lib/types'
 
@@ -60,7 +60,7 @@ export type StageOutcome =
  * (or that nobody did).
  */
 export function AuctionStage({ power, outcome }: { power: PowerRow; outcome: StageOutcome }) {
-  const color = POWER_COLORS[power.key]
+  const color = powerColor(power.key, power.color)
   const sold = outcome?.kind === 'sold' ? outcome : null
   return (
     <section
@@ -98,7 +98,7 @@ export function AuctionStage({ power, outcome }: { power: PowerRow; outcome: Sta
           </div>
         )}
         <div className="animate-gem-in">
-          <PowerGem kind={power.key} rem={11} pulse />
+          <PowerGem kind={power.key} color={power.color} rem={11} pulse />
         </div>
       </div>
 
@@ -169,7 +169,7 @@ export function AuctionResults({ rows }: { rows: ResultRow[] }) {
             key={power.id}
             className="flex items-center gap-[1.1rem] rounded-xl border border-ink-600 bg-ink-850/90 px-[1rem] py-[0.8rem]"
           >
-            <PowerEmblem kind={power.key} rem={3.4} runes />
+            <PowerEmblem kind={power.key} color={power.is_custom ? power.color : null} rem={3.4} runes />
             <div className="min-w-0 flex-1 space-y-[0.3rem]">
               <h3 className="gold-text font-display text-[1.1rem] uppercase leading-tight tracking-[0.08em]">{power.name}</h3>
               {buyers.length === 0 && <p className="text-[0.95rem] italic text-parch-500">Unclaimed</p>}

@@ -144,3 +144,31 @@ export const ChevronIcon = (p: P) => (
     <path d="m7 10 5 5 5-5" />
   </svg>
 )
+export const MenuIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+)
+export const CloseIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+)
+export const EyeIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+)
+export const GemIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6.5 4h11L21 9.5 12 20 3 9.5z" />
+    <path d="M3 9.5h18M9.5 4 8 9.5 12 20l4-10.5L14.5 4" />
+  </svg>
+)
+export const ClockIcon = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </svg>
+)
