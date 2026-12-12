@@ -1,0 +1,184 @@
+{
+ "total": 184.34,
+ "scenes": [
+  {
+   "n": 1,
+   "start": 0.0,
+   "seconds": 27.11
+  },
+  {
+   "n": 2,
+   "start": 27.11,
+   "seconds": 28.7
+  },
+  {
+   "n": 3,
+   "start": 55.81,
+   "seconds": 24.33
+  },
+  {
+   "n": 4,
+   "start": 80.14,
+   "seconds": 41.64
+  },
+  {
+   "n": 5,
+   "start": 121.77,
+   "seconds": 62.56
+  }
+ ],
+ "lines": {
+  "hello": {
+   "scene": 1,
+   "at": 4.0,
+   "dur": 7.69,
+   "marks": {
+    "far": 6.27
+   }
+  },
+  "some": {
+   "scene": 1,
+   "at": 12.89,
+   "dur": 6.57,
+   "marks": {
+    "gathered": 0.92,
+    "others": 3.84,
+    "not": 5.5
+   }
+  },
+  "matters": {
+   "scene": 1,
+   "at": 20.66,
+   "dur": 2.45,
+   "marks": {
+    "matters": 1.14
+   }
+  },
+  "felt": {
+   "scene": 2,
+   "at": 3.0,
+   "dur": 10.53,
+   "marks": {
+    "destroyed": 1.76,
+    "felt": 3.92,
+    "fragment": 6.32,
+    "torn": 7.24
+   }
+  },
+  "yet": {
+   "scene": 2,
+   "at": 14.93,
+   "dur": 9.76,
+   "marks": {
+    "endure": 1.9,
+    "last": 4.3,
+    "vessel": 8.82
+   }
+  },
+  "one": {
+   "scene": 3,
+   "at": 3.0,
+   "dur": 6.6,
+   "marks": {
+    "more": 1.21,
+    "never": 4.53
+   }
+  },
+  "walks": {
+   "scene": 3,
+   "at": 11.0,
+   "dur": 4.49,
+   "marks": {
+    "breathes": 0.31,
+    "walks": 2.35
+   }
+  },
+  "harry": {
+   "scene": 3,
+   "at": 17.88,
+   "dur": 2.94,
+   "marks": {
+    "harry": 0.0,
+    "potter": 1.84
+   }
+  },
+  "every": {
+   "scene": 4,
+   "at": 3.5,
+   "dur": 8.06,
+   "marks": {
+    "team": 2.06,
+    "become": 6.2
+   }
+  },
+  "sacrifice": {
+   "scene": 4,
+   "at": 12.96,
+   "dur": 9.24,
+   "marks": {
+    "sacrifice": 0.26,
+    "harrypotter": 3.8,
+    "complete": 7.86
+   }
+  },
+  "winners": {
+   "scene": 4,
+   "at": 23.8,
+   "dur": 13.34,
+   "marks": {
+    "know": 0.34,
+    "give": 3.46,
+    "winners": 8.18,
+    "even": 9.86
+   }
+  },
+  "think": {
+   "scene": 5,
+   "at": 3.5,
+   "dur": 1.9,
+   "marks": {
+    "think": 0.28
+   }
+  },
+  "death": {
+   "scene": 5,
+   "at": 7.0,
+   "dur": 13.18,
+   "marks": {
+    "serve": 4.66,
+    "whatif": 7.04,
+    "deatheater": 11.62
+   }
+  },
+  "traitor": {
+   "scene": 5,
+   "at": 21.78,
+   "dur": 13.54,
+   "marks": {
+    "traitor": 0.23,
+    "completed": 3.37,
+    "or": 5.73,
+    "friend": 7.15,
+    "remains": 11.05
+   }
+  },
+  "choose": {
+   "scene": 5,
+   "at": 36.92,
+   "dur": 3.1,
+   "marks": {
+    "choose": 0.17,
+    "wisely": 0.87
+   }
+  },
+  "price": {
+   "scene": 5,
+   "at": 41.82,
+   "dur": 8.75,
+   "marks": {
+    "price": 2.68,
+    "collect": 6.9
+   }
+  }
+ }
+}

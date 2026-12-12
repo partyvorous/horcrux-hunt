@@ -329,10 +329,10 @@ begin
           'stage_total', case when v_staged and s.status = 'serving' then v_total end,
           'stage_title', (select ms.title from mission_stages ms
                            where v_staged and s.status = 'serving' and ms.location_id = v_loc.id
-                           order by ms.position offset least(s.stage_index, v_total - 1) limit 1),
+                           order by ms.position offset greatest(least(s.stage_index, v_total - 1), 0) limit 1),
           'stage_description', (select ms.description from mission_stages ms
                            where v_staged and s.status = 'serving' and ms.location_id = v_loc.id
-                           order by ms.position offset least(s.stage_index, v_total - 1) limit 1),
+                           order by ms.position offset greatest(least(s.stage_index, v_total - 1), 0) limit 1),
           'death_eater', (select de.name from death_eaters de where de.team_id = t.id))
         order by case when s.status = 'serving' then 0
                       when s.status = 'reached' and not t.frozen then 1

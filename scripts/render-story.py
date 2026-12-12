@@ -209,7 +209,7 @@ async def do_scene(a, port):
     shutil.rmtree(frames, ignore_errors=True)
     os.makedirs(frames)
     page = await open_page(port, a.width, a.height)
-    await goto(page, f"{a.base}/story?render&film={a.film}" + (f"&scene={a.scene}" if a.scene else ""))
+    await goto(page, f"{a.base}/story?render&film={a.film}" + (f"&scene={a.scene}" if a.scene else "") + (f"&teams={a.teams}" if a.teams else ""))
     for t in [float(x) for x in a.stills.split(",") if x]:
         await page.set_t(t)
         await page.shot(f"{out}/stills/{a.name}-{t:05.1f}s.png")
@@ -241,6 +241,7 @@ async def main():
     ap.add_argument("--film", default="2", help="scene mode: which film (story2)")
     ap.add_argument("--seconds", type=float, default=56)
     ap.add_argument("--scene", default="", help="scene mode: show only this scene of the film, from its own 0:00")
+    ap.add_argument("--teams", default="", help="third film: 8 for the eight-team telling (56 Fragments)")
     ap.add_argument("--name", default="scene-01")
     ap.add_argument("--stills", default="")
     ap.add_argument("--audio", default="")

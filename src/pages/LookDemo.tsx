@@ -347,7 +347,7 @@ export default function LookDemo() {
     } as ActiveAttempt
     return (
       <Modal open blocking title="Served at Clue 2" onClose={() => undefined}>
-        <ServingPanel active={active} revealedLocal={phase === 'untimed'} revealing={false} onReveal={() => undefined} />
+        <ServingPanel active={active} revealedLocal={phase === 'untimed'} revealing={false} onReveal={() => undefined} onFinishReading={() => undefined} />
       </Modal>
     )
   }
@@ -408,6 +408,35 @@ export default function LookDemo() {
         onTrackOnMap={() => undefined}
         onFreezeDone={() => undefined}
       />
+    )
+  }
+  if (view === 'rules') {
+    // /look-demo?view=rules: the three ways a sealed clue can read, all opened, plus a negative score
+    const rows: PlayerLocation[] = [
+      { ...LOCKED, id: 'q1', label: 'Clue 3', skip_count: 2, open_rule: 'previous' },
+      { ...LOCKED, id: 'q2', label: 'Clue 4', skip_count: 1, open_rule: 'clue', open_after_label: 'Clue 1' },
+      { ...LOCKED, id: 'q3', label: 'Clue 6', skip_count: 0, open_rule: 'admin', allow_power_unlock: false, allow_skip_unlock: false },
+      { ...OPEN, id: 'q4', label: 'Clue 2', status: 'completed', access: 'done', points_awarded: -20 },
+    ]
+    return (
+      <div className="mx-auto max-w-xl space-y-2.5 px-4 py-8">
+        {rows.map((loc) => (
+          <ClueCard
+            key={loc.id}
+            open={loc.id !== 'q4'}
+            onToggle={() => undefined}
+            loc={loc}
+            powers={POWERS}
+            settings={DEFAULT_SETTINGS}
+            startDisabled={false}
+            busy={null}
+            onGo={() => undefined}
+            onHint={() => undefined}
+            onEarlyUnlock={() => undefined}
+            onSkipUnlock={() => undefined}
+          />
+        ))}
+      </div>
     )
   }
   if (view === 'lean') {

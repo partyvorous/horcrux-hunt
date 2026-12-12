@@ -1,6 +1,6 @@
 import { Banner, DarkMark, DeathEater, Person } from './art'
-import { At, Fades, Mist, Room, at, goldText, mk, sceneSeconds } from './common'
-import { VESSELS, ease, lerp, rng, seg, window4 } from '../story/helpers'
+import { At, Fades, Mist, ROMAN, Room, TEAMS, TEAM_COLORS, at, goldText, mk, sceneSeconds, teamX } from './common'
+import { ease, lerp, rng, seg, window4 } from '../story/helpers'
 
 /**
  * Scene 4, "The Enemy Within". Seven teams of six stand under their banners in dim light. Voldemort's
@@ -13,11 +13,11 @@ import { VESSELS, ease, lerp, rng, seg, window4 } from '../story/helpers'
  */
 export const SCENE4_SECONDS = sceneSeconds(4)
 
-const TEAM_X = (k: number) => (k - 3) * 10.4
-const SLOT = (j: number) => ({ dx: (j % 2 === 0 ? -1 : 1) * 2.3, y: 3 + Math.floor(j / 2) * 6 })
+const TEAM_X = (k: number) => teamX(k)
+const SLOT = (j: number) => ({ dx: (j % 2 === 0 ? -1 : 1) * (TEAMS === 8 ? 2.0 : 2.3), y: 3 + Math.floor(j / 2) * 6 })
 const rr = rng(66)
 // Death Eaters in every team, but not the same number in each: the film never says how many
-const COUNT = [1, 2, 2, 1, 3, 2, 1]
+const COUNT = [1, 2, 2, 1, 3, 2, 1, 2].slice(0, TEAMS)
 const DE = COUNT.map((n) => {
   const slots = [0, 1, 2, 3, 4, 5]
   const chosen: number[] = []
@@ -59,10 +59,10 @@ export function Scene4({ t }: { t: number }) {
       </At>
 
       {/* seven teams of six */}
-      {VESSELS.map((v, k) => (
-        <div key={v.name}>
+      {TEAM_COLORS.slice(0, TEAMS).map((color, k) => (
+        <div key={color}>
           <At x={TEAM_X(k)} y={-5.8} style={{ opacity: people * (0.9 - dark * 0.35 + warm * 0.4) }}>
-            <Banner color={v.color} label={['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][k]} style={{ width: '4em', height: 'auto', display: 'block' }} />
+            <Banner color={color} label={ROMAN[k]} style={{ width: '4em', height: 'auto', display: 'block' }} />
           </At>
           {Array.from({ length: 6 }, (_, j) => {
             const s = SLOT(j)
@@ -74,7 +74,7 @@ export function Scene4({ t }: { t: number }) {
             return (
               <At key={j} x={TEAM_X(k) + s.dx} y={s.y + sway} style={{ opacity: people * lerp(0.92, 0.55, dark) }}>
                 <div style={{ filter: glow > 0.02 ? `drop-shadow(0 0 ${0.3 + glow * 0.9}em rgba(70,255,150,${0.3 + glow * 0.6}))` : undefined }}>
-                  <Person color={v.color} mask={m} style={{ width: '3.6em', height: 'auto', display: 'block' }} />
+                  <Person color={color} mask={m} style={{ width: TEAMS === 8 ? '3.3em' : '3.6em', height: 'auto', display: 'block' }} />
                 </div>
               </At>
             )
@@ -88,7 +88,7 @@ export function Scene4({ t }: { t: number }) {
       </At>
 
       {/* "You will not know who": one question over each team */}
-      {VESSELS.map((_, k) => (
+      {Array.from({ length: TEAMS }, (_, k) => (
         <At key={k} x={TEAM_X(k)} y={20.3} style={{ opacity: question * 0.8 }}>
           <p style={{ ...goldText('3.2em', '0'), color: '#7dffb0', textShadow: '0 0 0.6em rgba(61,255,138,0.6)' }}>?</p>
         </At>

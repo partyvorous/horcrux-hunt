@@ -39,7 +39,8 @@ export function PowersPanel({
   onFreezeDone,
 }: Props) {
   const { powers, active, standing, locations, event } = data
-  const sealed = locations.filter((l) => l.access === 'locked' && l.allow_power_unlock)
+  // a clue the control room holds back is never offered here
+  const sealed = locations.filter((l) => l.access === 'locked' && l.allow_power_unlock && l.open_rule !== 'admin')
   const queued = active?.status === 'reached'
 
   const action = (p: PlayerState['powers'][number]): ReactNode => {

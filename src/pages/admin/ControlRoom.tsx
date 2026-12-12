@@ -6,6 +6,7 @@ import { rpc, supabase } from '../../lib/supabase'
 import type { ClusterRow, LocationRow, StandingRow, StateRow, TeamRow, VolunteerRow } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
 import { useLive } from '../../lib/useLive'
+import { HeldClues } from './HeldClues'
 import { ErrorLine, PageHeader, RequireEvent } from './shared'
 import { TrackingSwitch } from './TrackingSwitch'
 
@@ -246,6 +247,8 @@ function Inner({ eventId, eventName, isLive }: { eventId: string; eventName: str
               )
             })}
           </Card>
+
+          <HeldClues eventId={eventId} clusters={clusters} locations={data?.locations ?? []} teams={data?.teams ?? []} />
 
           <Card className="space-y-3 p-4">
             <SectionTitle aside={<Badge tone={skippedChallenges > 0 ? 'red' : 'grey'}>{skippedChallenges} skipped by teams</Badge>}>

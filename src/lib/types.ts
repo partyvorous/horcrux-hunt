@@ -78,6 +78,9 @@ export interface PlayerHint {
   body: string | null
 }
 
+/** How a sealed clue opens: when every earlier clue is finished, when one chosen clue is, or when the control room says so. */
+export type OpenRule = 'previous' | 'clue' | 'admin'
+
 export interface PlayerLocation {
   id: string
   label: string
@@ -89,6 +92,10 @@ export interface PlayerLocation {
   allow_skip_unlock: boolean
   points_awarded: number | null
   skip_count: number
+  /** how this clue opens while sealed: after every earlier clue, after one chosen clue, or by the control room */
+  open_rule?: OpenRule
+  /** for open_rule 'clue': the label of the clue it waits for, such as "Clue 1" */
+  open_after_label?: string | null
   hints: PlayerHint[]
   /** why a skipped location is skipped: the team skipped the challenge itself (sealed for good), or skipped it to open a later clue */
   skip_kind?: 'challenge' | 'clue' | null
@@ -393,6 +400,18 @@ export interface LocationRow {
   allow_power_unlock: boolean
   allow_skip_unlock: boolean
   overloaded: boolean
+  /** only used while the clue is sealed (migration 0035) */
+  open_rule: OpenRule
+  /** for open_rule 'clue': the earlier clue of the same cluster that must be finished first */
+  open_after: string | null
+}
+/** A clue the control room has opened for one team (open_rule 'admin'). */
+export interface LocationGrantRow {
+  team_id: string
+  location_id: string
+  event_id: string
+  granted_at: string
+  granted_by: string
 }
 export interface LocationSecretRow {
   location_id: string

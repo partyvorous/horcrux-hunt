@@ -10,7 +10,7 @@ import {
   Button,
   Card,
   ConfirmModal,
-  Field,
+  FieldBlock,
   Input,
   Modal,
   Notice,
@@ -18,6 +18,7 @@ import {
   SoundBanner,
   ToastStack,
 } from '../../components/ui'
+import { MAX_AWARD, MIN_AWARD, formatSigned, parseAward, pointsWord } from '../../lib/points'
 import { syncServerClock } from '../../lib/serverClock'
 import { rpc } from '../../lib/supabase'
 import type { MapSnapshot, VolunteerState, VolunteerTeamRow } from '../../lib/types'
@@ -70,6 +71,10 @@ export function VolunteerDashboard({
   const [sabotage, setSabotage] = useState<boolean | null>(null)
   const deTasks = location.death_eater_tasks ?? []
   const [confirmSwitch, setConfirmSwitch] = useState(false)
+  // what is typed in the points box: a whole number, negative to take points away
+  const awardValue = parseAward(points)
+  const awardOk = awardValue !== null && awardValue >= MIN_AWARD && awardValue <= MAX_AWARD
+  const awardProblem = `Enter a whole number of points, for example 50 or −20 (from ${formatSigned(MIN_AWARD)} to ${MAX_AWARD}).`
   const [mapOpen, setMapOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -86,9 +91,9 @@ export function VolunteerDashboard({
 
   async function complete() {
     if (!completing) return
-    const value = Number(points)
-    if (!Number.isInteger(value) || value < 0) {
-      setError('Enter a whole number of points (0 or more).')
+    const value = parseAward(points)
+    if (value === null || value < MIN_AWARD || value > MAX_AWARD) {
+      setError(awardProblem)
       return
     }
     if (deTasks.length > 0 && sabotage === null) {
@@ -295,7 +300,7 @@ export function VolunteerDashboard({
                   className="flex items-center justify-between rounded-md border border-ink-600 bg-ink-900/60 px-3 py-2 text-sm"
                 >
                   <span className="text-parch-100">{c.name}</span>
-                  <span className="text-gold-300">+{c.points ?? 0}</span>
+                  <span className={(c.points ?? 0) < 0 ? 'text-crimson-400' : 'text-gold-300'}>{formatSigned(c.points ?? 0)}</span>
                 </li>
               ))}
             </ul>
@@ -312,23 +317,66 @@ export function VolunteerDashboard({
             <Button variant="ghost" onClick={() => setCompleting(null)}>
               Cancel
             </Button>
-            <Button loading={busy === `done:${completing?.team_id}`} onClick={() => void complete()}>
-              Award points & complete
+            <Button
+              variant={awardOk && awardValue < 0 ? 'danger' : 'primary'}
+              loading={busy === `done:${completing?.team_id}`}
+              disabled={!awardOk}
+              onClick={() => void complete()}
+            >
+              {!awardOk
+                ? 'Award points & complete'
+                : awardValue < 0
+                  ? `Deduct ${Math.abs(awardValue)} & complete`
+                  : awardValue === 0
+                    ? 'Complete, no points'
+                    : `Award ${formatSigned(awardValue)} & complete`}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <Field label="Points to award" hint={`Suggested maximum for this stage: ${location.max_points}`}>
-            <Input
-              type="number"
-              min={0}
-              value={points}
-              onChange={(e) => setPoints(e.target.value)}
-              inputMode="numeric"
-              autoFocus
-            />
-          </Field>
+          <FieldBlock
+            label="Points to award"
+            hint={`Suggested maximum for this stage: ${location.max_points}. To take points away, put a minus in front, for example −20.`}
+          >
+            <div className="flex gap-2">
+              {/* a text box, not type=number: phone number pads often have no minus key, so the button flips the sign */}
+              <Input
+                type="text"
+                inputMode="numeric"
+                pattern="-?[0-9]*"
+                autoComplete="off"
+                aria-label="Points to award"
+                aria-invalid={points.trim() !== '' && !awardOk}
+                value={points}
+                onChange={(e) => setPoints(e.target.value)}
+                autoFocus
+              />
+              <Button
+                variant="secondary"
+                className="shrink-0"
+                aria-label="Switch between adding and taking away points"
+                onClick={() => {
+                  const t = points.trim().replace(/[−–—‒]/g, '-')
+                  setPoints(t.startsWith('-') ? t.slice(1) : `-${t.replace(/^\+/, '')}`)
+                }}
+              >
+                +/−
+              </Button>
+            </div>
+          </FieldBlock>
+          {points.trim() !== '' && !awardOk && <Notice tone="error">{awardProblem}</Notice>}
+          {awardOk && awardValue < 0 && (
+            <Notice tone="warning">
+              {completing?.name ?? 'The team'} will lose <strong>{pointsWord(-awardValue)}</strong> (−{Math.abs(awardValue)}) and the stage
+              is still completed.
+            </Notice>
+          )}
+          {awardOk && awardValue > 0 && (
+            <p className="text-xs text-parch-300">
+              {completing?.name ?? 'The team'} will receive <strong className="text-gold-300">{pointsWord(awardValue)}</strong> ({formatSigned(awardValue)}).
+            </p>
+          )}
           {deTasks.length > 0 && (
             <div className="space-y-2 rounded-md border border-crimson-500/40 bg-crimson-600/10 p-3">
               <div className="text-xs uppercase tracking-[0.18em] text-crimson-400">Death Eater task here</div>

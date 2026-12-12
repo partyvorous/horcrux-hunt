@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Badge, Button, Card, ConfirmModal, Field, FieldBlock, Input, Notice, SectionTitle, Textarea, Toggle, cx } from '../../components/ui'
+import { Badge, Button, Card, ConfirmModal, Field, FieldBlock, Input, Notice, SectionTitle, Select, Textarea, Toggle, cx } from '../../components/ui'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { ArrowDown, ArrowUp, ExternalIcon, ImageIcon, PinIcon, TextIcon, TrashIcon } from '../../components/icons'
 import { q } from '../../lib/adminData'
 import { getPosition, parseCoords } from '../../lib/geo'
 import { rpc, supabase } from '../../lib/supabase'
-import type { ClusterRow, EventSettings, HintRow, LocationRow, LocationSecretRow, MissionStageRow } from '../../lib/types'
+import type { ClusterRow, EventSettings, HintRow, LocationRow, LocationSecretRow, MissionStageRow, OpenRule } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
 import { normalizeRich } from '../../lib/richText'
 import { useLive } from '../../lib/useLive'
@@ -13,6 +13,13 @@ import { ErrorLine, PageHeader, RequireEvent } from './shared'
 import { StagesEditor } from './StagesEditor'
 import { draftsFromRows, newDraftStage, stagesProblem } from './stagesDraft'
 import type { DraftStage } from './stagesDraft'
+
+/** An earlier clue of the same cluster, which a later clue may wait for. */
+interface EarlierClue {
+  id: string
+  label: string
+  name: string
+}
 
 type FullLocation = LocationRow & {
   location_secrets: LocationSecretRow | LocationSecretRow[] | null
@@ -182,6 +189,7 @@ function HuntInner({ eventId, eventName, settings }: { eventId: string; eventNam
                   key={loc.id}
                   index={i}
                   total={locations.length}
+                  earlier={locations.slice(0, i).map((l, j) => ({ id: l.id, label: `Clue ${j + 1}`, name: l.name }))}
                   loc={loc}
                   settings={settings}
                   onMove={(dir) => void swap('locations', locations, i, dir)}
@@ -255,6 +263,7 @@ function ClusterHeader({
 function LocationEditor({
   index,
   total,
+  earlier,
   loc,
   settings,
   onMove,
@@ -263,6 +272,8 @@ function LocationEditor({
 }: {
   index: number
   total: number
+  /** the clues before this one in its cluster */
+  earlier: EarlierClue[]
   loc: FullLocation
   settings: EventSettings
   onMove: (dir: -1 | 1) => void
@@ -286,6 +297,11 @@ function LocationEditor({
   const [geoNote, setGeoNote] = useState<string | null>(null)
 
   const hints = [...(loc.hints ?? [])].sort((a, b) => a.number - b.number)
+  // the opening rule exists from migration 0035; before it is run the editor leaves the columns alone
+  const hasRules = 'open_rule' in loc
+  const ruleOf = (r: LocationRow): OpenRule => (r.open_rule === 'clue' || r.open_rule === 'admin' ? r.open_rule : 'previous')
+  const rule = ruleOf(d)
+  const gateLabel = earlier.find((e) => e.id === loc.open_after)?.label
   const missingPassword = !secretFromRow().password
   const missingMission = !secretFromRow().mission_title
 
@@ -328,10 +344,16 @@ function LocationEditor({
         setLatText(String(lat))
         setLngText(String(lng))
       }
+      if (hasRules && d.is_locked && rule === 'clue' && !d.open_after) {
+        throw new Error('Choose which clue must be finished before this one opens, or pick another rule.')
+      }
       await q(
         supabase
           .from('locations')
           .update({
+            ...(hasRules
+              ? { open_rule: d.is_locked ? rule : 'previous', open_after: d.is_locked && rule === 'clue' ? d.open_after : null }
+              : {}),
             lat,
             lng,
             radius_m: Math.max(10, Math.floor(Number(d.radius_m) || 150)),
@@ -405,6 +427,8 @@ function LocationEditor({
             <span className="block truncate font-display text-base text-parch-50">{loc.name}</span>
             <span className="flex flex-wrap gap-1.5 pt-0.5">
               {loc.is_locked && <Badge tone="grey">Sealed</Badge>}
+              {loc.is_locked && loc.open_rule === 'admin' && <Badge tone="amber">Held by control room</Badge>}
+              {loc.is_locked && loc.open_rule === 'clue' && gateLabel && <Badge tone="blue">Opens after {gateLabel}</Badge>}
               {hints.length > 0 && <Badge tone="blue">{hints.length} hints</Badge>}
               {secretFromRow().timed && <Badge tone="blue">Timed</Badge>}
               {secretFromRow().staged && (
@@ -484,19 +508,74 @@ function LocationEditor({
 
           <div className="space-y-3 rounded-lg border border-ink-600 bg-ink-900/50 p-4">
             <div className="font-display text-sm uppercase tracking-[0.18em] text-gold-300">Locking pattern</div>
-            <Toggle checked={d.is_locked} onChange={(v) => setD({ ...d, is_locked: v })} label="Sealed until every earlier location in this cluster is completed or skipped" />
+            <Toggle checked={d.is_locked} onChange={(v) => setD({ ...d, is_locked: v })} label="Sealed at the start, and opens by the rule below" />
+            {!d.is_locked && <p className="text-xs text-parch-500">Not sealed: every team can head here from the start.</p>}
             {d.is_locked && (
               <div className="space-y-3 border-l border-gold-400/30 pl-4">
-                <Toggle
-                  checked={d.allow_power_unlock}
-                  onChange={(v) => setD({ ...d, allow_power_unlock: v })}
-                  label="Teams holding Early Unlock may open it ahead of time"
-                />
-                <Toggle
-                  checked={d.allow_skip_unlock}
-                  onChange={(v) => setD({ ...d, allow_skip_unlock: v })}
-                  label={`Teams may skip unfinished earlier clues to open it (−${settings.skip_penalty} pts each, skipped clues are gone for good)`}
-                />
+                {hasRules ? (
+                  <>
+                    <Field
+                      label="This clue opens when"
+                      hint={
+                        rule === 'previous'
+                          ? 'Every earlier clue in this cluster is completed or skipped. This is the usual order, one after the other.'
+                          : rule === 'clue'
+                            ? 'The chosen clue is completed or skipped, for each team on its own. Several clues can wait for the same one: they all open together, and teams may take them in any order.'
+                            : 'Never by itself. You open it for a team, or for every team, from the Control Room (Held clues). Powers and skipping cannot open it.'
+                      }
+                    >
+                      <Select value={rule} onChange={(e) => setD({ ...d, open_rule: e.target.value as OpenRule })}>
+                        <option value="previous">The previous clue is finished</option>
+                        <option value="clue" disabled={earlier.length === 0}>
+                          A chosen clue is finished
+                        </option>
+                        <option value="admin">The control room unlocks it</option>
+                      </Select>
+                    </Field>
+                    {rule === 'clue' && (
+                      <>
+                        <Field label="Which clue must be finished first" hint="Only earlier clues of this cluster are offered.">
+                          <Select value={d.open_after ?? ''} onChange={(e) => setD({ ...d, open_after: e.target.value || null })}>
+                            <option value="">Choose a clue…</option>
+                            {earlier.map((e) => (
+                              <option key={e.id} value={e.id}>
+                                {e.label} · {e.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        {d.open_after && !earlier.some((e) => e.id === d.open_after) && (
+                          <Notice tone="warning">
+                            The chosen clue is no longer before this one in the cluster, so until you choose again this clue opens when
+                            every earlier clue is finished.
+                          </Notice>
+                        )}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-parch-500">
+                    This clue opens once every earlier clue is completed or skipped. Run migration 0035 to choose other rules.
+                  </p>
+                )}
+                {rule !== 'admin' && (
+                  <>
+                    <Toggle
+                      checked={d.allow_power_unlock}
+                      onChange={(v) => setD({ ...d, allow_power_unlock: v })}
+                      label="Teams holding Early Unlock may open it ahead of time"
+                    />
+                    <Toggle
+                      checked={d.allow_skip_unlock}
+                      onChange={(v) => setD({ ...d, allow_skip_unlock: v })}
+                      label={
+                        rule === 'clue'
+                          ? `Teams may skip the chosen clue to open it (−${settings.skip_penalty} pts, a skipped clue is gone for good)`
+                          : `Teams may skip unfinished earlier clues to open it (−${settings.skip_penalty} pts each, skipped clues are gone for good)`
+                      }
+                    />
+                  </>
+                )}
               </div>
             )}
           </div>

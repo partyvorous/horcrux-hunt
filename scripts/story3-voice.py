@@ -20,9 +20,11 @@ import wave
 import numpy as np
 import soundfile as sf
 
+TEAMS = int(os.environ.get("TEAMS", "7"))  # 8: the eight-team telling (seven Anchors x eight Fragments = 56)
 SR = 44100
-SRC = "exports/story3/snape-voice"
-OUT = "/tmp/s3"
+SRC = "exports/story3/snape-voice" if TEAMS == 7 else "exports/story3/snape-voice-56"
+OUT = "/tmp/s3" if TEAMS == 7 else "/tmp/s3-8"
+CUES = "src/story3/cues.json" if TEAMS == 7 else "src/story3/cues8.json"
 os.makedirs(OUT, exist_ok=True)
 
 # line id -> (recording, cut start, cut end in seconds). Cuts sit in the middle of the pauses between lines.
@@ -59,6 +61,36 @@ MARKS = {
     "fail": {"fail": 0.8, "rescue": 5.1, "enough": 8.6},
     "begin": {"begin": 0.3},
 }
+
+if TEAMS == 8:
+    MARKS = {
+        "dead": {"horcruxes": 3.0, "destroyed": 3.7},
+        "sleeps": {"sleeps": 1.3, "ignorant": 5.5},
+        "touching": {"touching": 0.9},
+        "foolish": {"arrogant": 3.0, "never": 4.7, "foolish": 5.3},
+        "prepared": {"knew": 0.2, "destroy": 4.4, "so": 7.9, "prepared": 9.2},
+        "split": {"split": 2.0, "fragments": 3.4, "sealed": 6.0},
+        "fortynine": {"anchors": 0.1, "fragments": 1.9, "n49": 4.3, "waiting": 6.9},
+        "ministry": {"seven": 3.3, "chosen": 5.0, "heaven": 6.6},
+        "same": {"same": 1.6, "but": 5.6, "fragment": 8.1, "only": 9.4},
+        "once": {"once": 3.8, "noone": 6.2, "shall": 10.7},
+        "tell": {"tell": 2.8},
+        "loyalty": {"loyalty": 1.4, "die": 3.4},
+        "everyteam": {"serve": 4.0, "death": 6.6, "hiding": 8.8, "each": 8.9, "smiling": 10.5, "helping": 11.9, "waiting": 13.1},
+        "notknow": {"know": 1.0, "late": 6.5},
+        "hosts": {"rules": 1.7, "trust": 3.6},
+        "trust": {"trust": 0.7, "choose": 3.2},
+        "fail": {"fail": 0.7, "rescue": 4.7, "enough": 7.8},
+        "begin": {"begin": 0.1},
+    }
+    JOIN = 9.57
+    CUTS = {
+        "so": (1, 0.0, 2.95), "dead": (1, 2.95, JOIN), "sleeps": (1, JOIN, 18.32), "touching": (1, 18.32, 21.49),
+        "foolish": (1, 21.49, 28.90), "prepared": (1, 28.90, 39.68),
+        "split": (2, 0.0, 9.90), "fortynine": (2, 9.90, 19.29), "ministry": (2, 19.29, 27.82), "same": (2, 27.82, 39.67), "once": (2, 39.67, 52.51),
+        "tell": (3, 0.0, 5.06), "loyalty": (3, 5.06, 12.62), "everyteam": (3, 12.62, 27.99), "notknow": (3, 27.99, 36.30),
+        "hosts": (3, 36.30, 44.73), "trust": (3, 44.73, 51.02), "fail": (3, 51.02, 62.01), "begin": (3, 62.01, 63.97),
+    }
 
 # (scene, id, seconds of silence before the line)
 LINES = [
@@ -134,12 +166,13 @@ for k, (scene, name, gap) in enumerate(LINES):
 total = scenes[5]["end"]
 
 cues = {
+    "teams": TEAMS,
     "total": round(total, 2),
     "scenes": [{"n": n, "start": round(s["start"], 2), "seconds": round(s["end"] - s["start"], 2)} for n, s in sorted(scenes.items())],
     "lines": {name: {"scene": scene, "at": round(start - scenes[scene]["start"], 2), "dur": round(len(v) / SR, 2), "phrases": ph, "marks": MARKS.get(name, {})} for scene, name, start, v, ph in placed},
 }
 os.makedirs("src/story3", exist_ok=True)
-with open("src/story3/cues.json", "w") as f:
+with open(CUES, "w") as f:
     json.dump(cues, f, indent=1)
 
 N = int((total + 1) * SR)

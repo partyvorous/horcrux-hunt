@@ -197,17 +197,51 @@ export function Banner({ color, label, style }: { color: string; label: string; 
 }
 
 /** a small seated-in-the-crowd person: head and shoulders, for the team rows */
-export function Person({ color, mask = 0, style }: { color: string; mask?: number; style?: CSSProperties }) {
+export function Person({ color, mask = 0, harry = 0, style }: { color: string; mask?: number; harry?: number; style?: CSSProperties }) {
   return (
     <svg viewBox="0 0 20 28" style={{ ...style, overflow: 'visible' }} aria-hidden="true">
       <path d="M2 28 C2 19 6 16.5 10 16.5 C14 16.5 18 19 18 28Z" fill="#0a0d1a" stroke={mask > 0.5 ? '#46ff92' : color} strokeWidth="0.8" />
       <circle cx="10" cy="9.5" r="5.6" fill="#0a0d1a" stroke={mask > 0.5 ? '#46ff92' : color} strokeWidth="0.8" />
+      {harry > 0.01 && (
+        <g opacity={harry} style={{ filter: 'drop-shadow(0 0 1.2px #ffe9b0)' }}>
+          <circle cx="7.6" cy="9.6" r="2.3" fill="none" stroke="#ffe9b0" strokeWidth="0.7" />
+          <circle cx="12.4" cy="9.6" r="2.3" fill="none" stroke="#ffe9b0" strokeWidth="0.7" />
+          <path d="M9.9 9.4 H10.1" stroke="#ffe9b0" strokeWidth="0.6" />
+          <path d="M10.6 4.2 L9.2 6.6 L10.8 6.6 L9.4 8.6" fill="none" stroke="#ff5a44" strokeWidth="0.75" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 1.1px #ff3b2a)' }} />
+        </g>
+      )}
       {mask > 0.01 && (
         <g opacity={mask}>
           <path d="M6.2 6.4 C6.2 4.4 13.8 4.4 13.8 6.4 C14 10 13 13.6 10 15 C7 13.6 6 10 6.2 6.4Z" fill="#d9dccf" />
           <path d="M7.6 8 L9.2 8.6 M12.4 8 L10.8 8.6" stroke="#05060a" strokeWidth="1.1" strokeLinecap="round" />
         </g>
       )}
+    </svg>
+  )
+}
+
+/** the boy who lived, as a portrait: tousled hair, round glasses that catch the light, green eyes, the scar.
+ *  `glasses` and `scar` (0..1) light each of them up on their own beat. */
+export function Harry({ glasses = 1, scar = 1, t = 0, style }: { glasses?: number; scar?: number; t?: number; style?: CSSProperties }) {
+  const flicker = 0.9 + 0.1 * Math.sin(t * 7)
+  return (
+    <svg viewBox="0 0 100 132" style={style} aria-hidden="true">
+      <path d="M8 132 C8 102 28 90 50 90 C72 90 92 102 92 132Z" fill="#05060b" stroke="#cfe2ff" strokeWidth="0.6" opacity="0.95" />
+      <path d="M50 92 L50 132" stroke="#1a1d2b" strokeWidth="0.6" />
+      <path d="M40 90 L50 104 L60 90" fill="#0a0c16" stroke="#7a88b8" strokeWidth="0.5" />
+      <rect x="43" y="74" width="14" height="18" fill="#07080e" />
+      <ellipse cx="50" cy="52" rx="22" ry="27" fill="#07080e" stroke="#cfe2ff" strokeWidth="0.7" />
+      <path d="M27 48 C20 26 36 10 52 12 C70 10 82 26 73 48 C71 38 66 32 61 32 L57 42 L51 30 L45 41 L39 31 C33 33 29 40 27 48Z" fill="#030409" stroke="#cfe2ff" strokeWidth="0.5" />
+      <path d="M30 22 L26 14 M38 14 L36 6 M50 11 L52 3 M62 13 L66 6 M72 21 L78 15" stroke="#030409" strokeWidth="3" strokeLinecap="round" />
+      <g opacity={glasses} style={{ filter: 'drop-shadow(0 0 2.2px #ffe9b0) drop-shadow(0 0 5px rgba(255,233,176,0.6))' }}>
+        <circle cx="40" cy="54" r="8.6" fill="rgba(255,233,176,0.07)" stroke="#ffe9b0" strokeWidth="1.5" />
+        <circle cx="60" cy="54" r="8.6" fill="rgba(255,233,176,0.07)" stroke="#ffe9b0" strokeWidth="1.5" />
+        <path d="M48.6 53 Q50 51.4 51.4 53 M31.4 53 L26 50 M68.6 53 L74 50" fill="none" stroke="#ffe9b0" strokeWidth="1.1" strokeLinecap="round" />
+        <circle cx="40" cy="54.5" r="1.7" fill="#7dffb0" opacity="0.9" />
+        <circle cx="60" cy="54.5" r="1.7" fill="#7dffb0" opacity="0.9" />
+      </g>
+      <path d="M54 34 L47 43 L53.4 43 L46.6 53" fill="none" stroke="#ff5a44" strokeWidth={0.9 + scar * 1.2} strokeLinecap="round" strokeLinejoin="round" opacity={scar * flicker} style={{ filter: 'drop-shadow(0 0 3px #ff3b2a) drop-shadow(0 0 7px rgba(255,59,42,0.7))' }} />
+      <path d="M42 70 Q50 74 58 70" fill="none" stroke="#5a6488" strokeWidth="0.6" strokeLinecap="round" />
     </svg>
   )
 }

@@ -198,11 +198,17 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
   function askSkip(loc: PlayerLocation) {
     const cost = loc.skip_count * event.settings.skip_penalty
     setConfirm({
-      title: `Skip ${loc.skip_count} earlier ${loc.skip_count === 1 ? 'clue' : 'clues'}?`,
+      title:
+        loc.open_rule === 'clue'
+          ? `Skip ${loc.open_after_label ?? 'the earlier clue'}?`
+          : `Skip ${loc.skip_count} earlier ${loc.skip_count === 1 ? 'clue' : 'clues'}?`,
       danger: true,
       body: (
         <>
-          Every unfinished clue before {loc.label} will be skipped. This costs{' '}
+          {loc.open_rule === 'clue'
+            ? `${loc.open_after_label ?? 'The clue'} is the one clue that must be finished before ${loc.label} opens, and it will be skipped.`
+            : `Every unfinished clue before ${loc.label} will be skipped.`}{' '}
+          This costs{' '}
           <strong className="text-gold-300">{cost} points</strong> ({event.settings.skip_penalty} each) and skipped
           clues can <strong>never</strong> be attempted again.
         </>
@@ -233,6 +239,11 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
       await act('reveal', () => rpc('player_start_mission', { p_token: token }))
     }
     setRevealedMission(active.location_id)
+  }
+
+  // the team has read its timed mission before the reading time ran out: the mission clock starts now
+  async function finishReading() {
+    await act('finishreading', () => rpc('player_finish_reading', { p_token: token }))
   }
 
   function askSkipQueue() {
@@ -661,6 +672,8 @@ export function PlayerDashboard({ token, onLogout }: { token: string; onLogout: 
             revealedLocal={revealedMission === active.location_id}
             revealing={busy === 'reveal'}
             onReveal={() => void revealMission()}
+            onFinishReading={() => void finishReading()}
+            finishing={busy === 'finishreading'}
           />
         )}
       </Modal>

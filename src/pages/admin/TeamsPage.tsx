@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Badge, Button, Card, ConfirmModal, Field, Input, SectionTitle, Textarea } from '../../components/ui'
+import { Badge, Button, Card, Field, Input, SectionTitle, Textarea } from '../../components/ui'
 import { WhatsAppIcon } from '../../components/icons'
 import { q, randomPassword } from '../../lib/adminData'
 import { supabase } from '../../lib/supabase'
 import type { TeamRow } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
 import { useLive } from '../../lib/useLive'
+import { DeleteTeamModal } from './DeleteTeamModal'
 import { ErrorLine, PageHeader, RequireEvent } from './shared'
 
 export function TeamsPage() {
@@ -58,19 +59,7 @@ function TeamsInner({ eventId, eventName }: { eventId: string; eventName: string
         ))}
       </div>
 
-      <ConfirmModal
-        open={Boolean(deleting)}
-        danger
-        title={`Delete ${deleting?.name}?`}
-        body="This removes the team along with its members, points and progress."
-        confirmLabel="Delete team"
-        onClose={() => setDeleting(null)}
-        onConfirm={() => {
-          const t = deleting
-          setDeleting(null)
-          if (t) void run('del', () => q(supabase.from('teams').delete().eq('id', t.id))).then(() => refresh())
-        }}
-      />
+      <DeleteTeamModal team={deleting} onClose={() => setDeleting(null)} onDeleted={refresh} />
     </div>
   )
 }
@@ -169,7 +158,7 @@ function TeamEditor({
               Discard
             </Button>
             <Button variant="danger" className="ml-auto" onClick={onDelete}>
-              Delete
+              Delete team
             </Button>
           </div>
         </div>

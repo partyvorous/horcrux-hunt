@@ -5,6 +5,7 @@ import { DarkLord, DeathEater, Warden } from '../story/Avatars'
 import { Cinematic } from '../story/Cinematic'
 import { Film2, FILM2_SECONDS } from '../story2/Film2'
 import { Film3, FILM3_SECONDS } from '../story3/Film3'
+import { Film4, FILM4_SECONDS } from '../story4/Film4'
 import { TOTAL_SECONDS, VESSELS } from '../story/helpers'
 
 /**
@@ -19,8 +20,9 @@ const params = new URLSearchParams(window.location.search)
 const film = params.get('film')
 const film2 = film === '2'
 const film3 = film === '3'
-const TOTAL = film3 ? FILM3_SECONDS : film2 ? FILM2_SECONDS : TOTAL_SECONDS
-const MUSIC = film3 ? '/story3/film.mp3' : film2 ? '/story2/film.mp3' : '/story/music.mp3'
+const film4 = film === '4'
+const TOTAL = film4 ? FILM4_SECONDS : film3 ? FILM3_SECONDS : film2 ? FILM2_SECONDS : TOTAL_SECONDS
+const MUSIC = film4 ? '/story4/film.mp3' : film3 ? (params.get('teams') === '8' ? '/story3/film8.mp3' : '/story3/film.mp3') : film2 ? '/story2/film.mp3' : '/story/music.mp3'
 
 function Avatar({ kind, t }: { kind: string; t: number }) {
   const box = { width: '100vw', height: '100vh' } as const
@@ -177,7 +179,7 @@ export default function Story() {
 
   return (
     <div className="fixed inset-0 z-[100] bg-black">
-      {film3 ? <Film3 t={t} /> : film2 ? <Film2 t={t} /> : <Cinematic t={t} />}
+      {film4 ? <Film4 t={t} /> : film3 ? <Film3 t={t} /> : film2 ? <Film2 t={t} /> : <Cinematic t={t} />}
       {!exporting && <audio ref={audio} src={MUSIC} muted={muted} preload="auto" />}
       {!exporting && (
         <div className={`pointer-events-none absolute inset-x-0 bottom-3 flex justify-center transition-opacity duration-700 ${hint || !playing ? 'opacity-100' : 'opacity-0'}`}>

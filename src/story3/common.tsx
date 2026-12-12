@@ -1,6 +1,17 @@
 import type { CSSProperties, ReactNode } from 'react'
-import cues from './cues.json'
+import cues7 from './cues.json'
+import cues8 from './cues8.json'
 import { VESSEL_PATHS, VESSELS, ease, rng, seg } from '../story/helpers'
+
+/** how many teams play: open /story?film=3&teams=8 for the eight-team telling (seven Anchors x eight Fragments = 56) */
+export const TEAMS = new URLSearchParams(window.location.search).get('teams') === '8' ? 8 : 7
+export const cues = TEAMS === 8 ? cues8 : cues7
+export const FRAGMENTS = 7 * TEAMS
+/** each team's colour: the seven house colours, then a rose for the eighth */
+export const TEAM_COLORS = [...VESSELS.map((v) => v.color), '#ff7ad9']
+export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']
+/** x (em from the centre) of team k's column, spaced to fit the stage */
+export const teamX = (k: number, wide = 1) => (k - (TEAMS - 1) / 2) * (TEAMS === 8 ? 9.3 : 10.4) * wide
 
 /** where each narrated line falls inside its scene (seconds from the scene's own 0:00), from the voice track */
 export const at = (name: keyof typeof cues.lines) => cues.lines[name].at

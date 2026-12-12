@@ -109,7 +109,13 @@ export function useMissionClock(
     const t0 = serverNowMs()
     const first = missionClockAt(input, t0).phase
     const fresh = startedAt !== null && t0 - Date.parse(startedAt) < 5000
-    phaseRef.current = fresh && first === 'mission' ? 'unstarted' : first
+    // a team that was reading and has just marked the mission as read (the deadlines moved while this
+    // screen was open) goes from reading to the mission like a natural change: flash and sound
+    if (phaseRef.current === 'reading' && first === 'mission') {
+      phaseRef.current = 'reading'
+    } else {
+      phaseRef.current = fresh && first === 'mission' ? 'unstarted' : first
+    }
     tick()
     const id = setInterval(tick, 250)
     return () => clearInterval(id)

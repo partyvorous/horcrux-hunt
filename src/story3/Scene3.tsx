@@ -1,5 +1,5 @@
 import { Banner } from './art'
-import { At, Emblem, Fades, Mist, Room, at, mk, sceneSeconds } from './common'
+import { At, Emblem, Fades, Mist, ROMAN, Room, TEAMS, TEAM_COLORS, at, mk, sceneSeconds, teamX } from './common'
 import { VESSELS, ease, easeOut, lerp, seg, window4 } from '../story/helpers'
 
 /**
@@ -11,7 +11,7 @@ import { VESSELS, ease, easeOut, lerp, seg, window4 } from '../story/helpers'
  */
 export const SCENE3_SECONDS = sceneSeconds(3)
 
-const TEAM_X = (k: number) => (k - 3) * 10.4
+const TEAM_X = (k: number) => teamX(k)
 const ROW_Y = (i: number) => -2.6 + i * 3.7
 const BANNER_Y = -13.5
 const US = 3 // the team whose column is lit (the one "meant only for you")
@@ -52,21 +52,21 @@ export function Scene3({ t }: { t: number }) {
       <Arches t={t} o={arches} />
 
       {/* seven banners, one for each team, fall into place with a bell */}
-      {VESSELS.map((v, k) => {
+      {TEAM_COLORS.slice(0, TEAMS).map((color, k) => {
         const d = drop(k)
         if (d <= 0.001) return null
         const settle = Math.sin(seg(t, at('ministry') + 3.4 + k * 0.38 + 0.9, at('ministry') + 5.6 + k * 0.38) * Math.PI * 3) * (1 - seg(t, at('ministry') + 4.3 + k * 0.38, at('ministry') + 5.6 + k * 0.38)) * 0.8
         const other = k === US ? 1 : 1 - dim * 0.65
         return (
-          <At key={v.name} x={TEAM_X(k)} y={lerp(-33, BANNER_Y, d) + settle} style={{ opacity: other }}>
-            <Banner color={v.color} label={['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][k]} style={{ width: '7.4em', height: 'auto', display: 'block' }} />
+          <At key={color} x={TEAM_X(k)} y={lerp(-33, BANNER_Y, d) + settle} style={{ opacity: other }}>
+            <Banner color={color} label={ROMAN[k]} style={{ width: '7.4em', height: 'auto', display: 'block' }} />
           </At>
         )
       })}
 
       {/* under every banner: the same seven Anchors, and a Fragment meant only for that team */}
       {VESSELS.map((v, i) =>
-        Array.from({ length: 7 }, (_, k) => {
+        Array.from({ length: TEAMS }, (_, k) => {
           const rowIn = ease(seg(t, at('same') + 0.4 + i * 0.4, at('same') + 1.2 + i * 0.4))
           const fragIn = ease(seg(t, mk('same', 'but') + 0.3 + i * 0.12 + k * 0.05, mk('same', 'but') + 1.3 + i * 0.12 + k * 0.05))
           const mine = k === US

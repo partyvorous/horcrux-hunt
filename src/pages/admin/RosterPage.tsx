@@ -4,6 +4,7 @@ import { rpc } from '../../lib/supabase'
 import type { Roster, RosterMember, RosterTeam } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
 import { useLive } from '../../lib/useLive'
+import { DeleteTeamModal } from './DeleteTeamModal'
 import { ErrorLine, PageHeader, RequireEvent } from './shared'
 import { TrackingSwitch } from './TrackingSwitch'
 
@@ -44,6 +45,7 @@ function Inner({ eventId, eventName }: { eventId: string; eventName: string }) {
   const [reasonFor, setReasonFor] = useState<ReasonTarget | null>(null)
   const [reason, setReason] = useState('')
   const [removing, setRemoving] = useState<{ member: RosterMember; team: RosterTeam } | null>(null)
+  const [deletingTeam, setDeletingTeam] = useState<RosterTeam | null>(null)
 
   const teams = data?.teams ?? []
   const anyChecking = teams.some((t) => t.checking)
@@ -227,9 +229,16 @@ function Inner({ eventId, eventName }: { eventId: string; eventName: string }) {
                 </li>
               ))}
             </ul>
+            <div className="flex justify-end pt-1">
+              <Button size="sm" variant="ghost" title={`Delete ${t.name} for good`} onClick={() => setDeletingTeam(t)}>
+                Delete team
+              </Button>
+            </div>
           </Card>
         ))}
       </div>
+
+      <DeleteTeamModal team={deletingTeam} onClose={() => setDeletingTeam(null)} onDeleted={refresh} />
 
       <ConfirmModal
         open={Boolean(removing)}

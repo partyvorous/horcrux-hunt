@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Badge, Button, Card, Field, Input, Notice, Select, SectionTitle, Textarea, cx } from '../../components/ui'
 import { q } from '../../lib/adminData'
+import { formatSigned } from '../../lib/points'
 import { rpc, supabase } from '../../lib/supabase'
 import type { LedgerRow, Mood, StandingRow } from '../../lib/types'
 import { useAction } from '../../lib/useAction'
@@ -214,8 +215,7 @@ function PointsInner({ eventId, eventName }: { eventId: string; eventName: strin
                 <td className={cx(td, 'whitespace-nowrap text-parch-500')}>{new Date(l.created_at).toLocaleTimeString()}</td>
                 <td className={td}>{nameOf.get(l.team_id) ?? '—'}</td>
                 <td className={cx(td, 'font-display', l.delta >= 0 ? 'text-emerald-400' : 'text-crimson-400')}>
-                  {l.delta > 0 ? '+' : ''}
-                  {l.delta}
+                  {formatSigned(l.delta)}
                 </td>
                 <td className={td}>
                   <Badge>{l.kind.replace('_', ' ')}</Badge>

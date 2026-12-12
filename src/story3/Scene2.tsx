@@ -1,5 +1,5 @@
 import { Pensieve, Voldemort } from './art'
-import { At, Emblem, Fades, Mist, Room, at, goldText, mk, sceneSeconds } from './common'
+import { At, Emblem, Fades, FRAGMENTS, Mist, Room, TEAMS, at, goldText, mk, sceneSeconds } from './common'
 import { VESSELS, ease, easeOut, lerp, rng, seg, window4 } from '../story/helpers'
 
 /**
@@ -17,7 +17,7 @@ const ARC = (i: number) => ({ x: (i - 3) * 8.6, y: -4 - 11 * Math.cos(((i - 3) /
 const CRACK_AT = (i: number) => mk('split', 'split') + i * 0.5
 const SEVEN_AT = at('fortynine') // "Seven Anchors."
 const FRAGS_AT = mk('fortynine', 'fragments') - 0.1 // "Seven Fragments each."
-const GRID = (i: number, k: number) => ({ x: -26 + k * 6.4, y: -15 + i * 5 })
+const GRID = (i: number, k: number) => ({ x: -26 + k * (38.4 / (TEAMS - 1)), y: -15 + i * 5 })
 const ROW_X = -36
 
 function Flame({ x, y, t, amount, seed }: { x: number; y: number; t: number; amount: number; seed: number }) {
@@ -37,7 +37,7 @@ function Flame({ x, y, t, amount, seed }: { x: number; y: number; t: number; amo
 export function Scene2({ t }: { t: number }) {
   const r = rng(49)
   // where each of the 49 fragments drifts to after it breaks free
-  const far = Array.from({ length: 49 }, () => ({ x: (r() - 0.5) * 74, y: (r() - 0.5) * 36, a: r() * 6.28, sp: 0.2 + r() * 0.4 }))
+  const far = Array.from({ length: FRAGMENTS }, () => ({ x: (r() - 0.5) * 74, y: (r() - 0.5) * 36, a: r() * 6.28, sp: 0.2 + r() * 0.4 }))
 
   const basin = ease(seg(t, 0.4, 2.4)) * (1 - ease(seg(t, DIVE_AT + 1.2, DIVE_AT + 2.2)))
   const dive = ease(seg(t, DIVE_AT, DIVE_AT + 1.6))
@@ -108,8 +108,8 @@ export function Scene2({ t }: { t: number }) {
 
       {/* forty-nine fragments: burst from their Anchor, scatter, then settle into rows of seven */}
       {VESSELS.flatMap((v, i) =>
-        Array.from({ length: 7 }, (_, k) => {
-          const n = i * 7 + k
+        Array.from({ length: TEAMS }, (_, k) => {
+          const n = i * TEAMS + k
           const from = ARC(i)
           const crack = CRACK_AT(i)
           const burst = easeOut(seg(t, crack, crack + 1.6 + k * 0.08))
@@ -143,14 +143,14 @@ export function Scene2({ t }: { t: number }) {
           </At>
         )
       })}
-      <At x={30} y={-4} style={{ opacity: count }}>
-        <p style={{ ...goldText('15em', '0.05em'), textShadow: '0 0 0.25em rgba(255,214,140,0.7), 0 0 0.9em rgba(255,180,90,0.45)', lineHeight: 1, fontWeight: 600 }}>49</p>
+      <At x={28} y={-4} style={{ opacity: count }}>
+        <p style={{ ...goldText('15em', '0.05em'), textShadow: '0 0 0.25em rgba(255,214,140,0.7), 0 0 0.9em rgba(255,180,90,0.45)', lineHeight: 1, fontWeight: 600 }}>{FRAGMENTS}</p>
       </At>
-      <At x={30} y={8.5} style={{ opacity: count * 0.9 }}>
+      <At x={28} y={8.5} style={{ opacity: count * 0.9 }}>
         <p style={goldText('1.5em', '0.55em')}>Fragments</p>
       </At>
-      <At x={30} y={12} style={{ opacity: count * 0.7 }}>
-        <p style={goldText('1.15em', '0.4em')}>Seven × Seven</p>
+      <At x={28} y={12} style={{ opacity: count * 0.7 }}>
+        <p style={goldText('1.15em', '0.4em')}>{TEAMS === 8 ? 'Seven × Eight' : 'Seven × Seven'}</p>
       </At>
 
       {/* "waiting": the fog of his name creeps in under the grid */}

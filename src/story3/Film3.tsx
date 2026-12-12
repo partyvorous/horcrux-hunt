@@ -3,7 +3,7 @@ import { Scene2, SCENE2_SECONDS } from './Scene2'
 import { Scene3, SCENE3_SECONDS } from './Scene3'
 import { Scene4, SCENE4_SECONDS } from './Scene4'
 import { Scene5, SCENE5_SECONDS } from './Scene5'
-import cues from './cues.json'
+import { cues } from './common'
 
 /**
  * "The Last Contingency": the third telling, narrated by Snape from a Pensieve memory. Open /story?film=3

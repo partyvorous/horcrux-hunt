@@ -14,8 +14,10 @@ import wave
 
 import numpy as np
 
+TEAMS = int(os.environ.get("TEAMS", "7"))  # 8: the eight-team telling
 SR = 44100
-cues = json.load(open("src/story3/cues.json"))
+cues = json.load(open("src/story3/cues.json" if TEAMS == 7 else "src/story3/cues8.json"))
+FR = 7 * TEAMS  # Fragments in all
 TOTAL = cues["total"] + 0.5
 N = int(SR * TOTAL)
 L = np.zeros(N)
@@ -132,21 +134,21 @@ for i in range(7):                                                              
 for i in range(7):                                                                    # ...and each one breaks into seven
     c = m("split", "split") + i * 0.5
     crack(c, 0.3)
-    for k in range(7):
+    for k in range(TEAMS):
         bell(1046.5 * (1 + (k % 5) * 0.12), c + 0.1 + k * 0.05, 0.022, 1.6, pan=rs.uniform(-0.9, 0.9))
 rush(m("split", "split") - 0.2, 4.0, 0.2)
 thump(line("fortynine") + 0.2, 0.4, 55)
 for i in range(7):
     bell(392.0 * (1 + i * 0.09), line("fortynine") + 0.5 + i * 0.16, 0.04, 2.4, pan=(i - 3) / 4)
-for k in range(49):                                                                   # forty-nine, landing in rows
-    bell((659.3, 740.0, 830.6, 987.8, 1108.7, 1318.5, 1480.0)[k % 7], m("fortynine", "fragments") + (k // 7) * 0.12 + (k % 7) * 0.1, 0.014, 1.6, pan=rs.uniform(-0.9, 0.9))
+for k in range(FR):                                                                   # all the Fragments, landing in rows
+    bell((659.3, 740.0, 830.6, 987.8, 1108.7, 1318.5, 1480.0)[k // TEAMS], m("fortynine", "fragments") + (k // TEAMS) * 0.12 + (k % TEAMS) * 0.1, 0.014, 1.6, pan=rs.uniform(-0.9, 0.9))
 thump(m("fortynine", "n49") + 0.1, 0.55, 48)                                         # "49"
 pad([55, 77.8, 110], m("fortynine", "waiting") - 1.0, 6, 0.8, 2)
 whisper(m("fortynine", "waiting"), 4.0, 0.12, pan=0.3)
 
 # ---------------------------------------------------------------- scene 3: seven teams
 pad([73.4, 110, 146.8], S[3], cues["scenes"][2]["seconds"], 0.8, 3)
-for k, f in enumerate((196.0, 220.0, 246.9, 261.6, 293.7, 329.6, 392.0)):             # a bell for each banner
+for k, f in enumerate((196.0, 220.0, 246.9, 261.6, 293.7, 329.6, 392.0, 440.0)[:TEAMS]):  # a bell for each banner
     c = line("ministry") + 3.4 + k * 0.38 + 0.55
     bell(f, c, 0.12, 3.2, pan=(k - 3) / 4)
     thump(c, 0.16, 70, 0.5)
@@ -170,13 +172,13 @@ whisper(c + 0.2, 6.0, 0.22, pan=-0.4)
 whisper(c + 0.4, 6.0, 0.2, pan=0.4)
 hiss(m("loyalty", "die") - 0.4, 2.2, 0.22, pan=0.0)
 pad([55, 58.3, 82.4, 87.3], c + 1.0, 18, 0.7, 3)                                      # a narrow, uneasy cluster
-for k in range(7):                                                                    # masks flicker on: "those who still serve him"
+for k in range(TEAMS):                                                                # masks flicker on: "those who still serve him"
     thump(m("everyteam", "serve") - 0.4 + k * 0.2, 0.3, 60, 0.7)
     bell(311.1 * (1 + k * 0.03), m("everyteam", "serve") - 0.4 + k * 0.2, 0.05, 1.8, pan=(k - 3) / 4)
 thump(m("everyteam", "death") - 0.2, 0.85, 38, 2.6)                                   # "Death Eaters."
 hiss(m("everyteam", "death"), 2.4, 0.18, pan=-0.3)
 whisper(m("everyteam", "death") - 0.2, 4.0, 0.2)
-for k in range(7):                                                                    # "Each team has Death Eaters": all of them show
+for k in range(TEAMS):                                                                # "hiding among you": all of them show
     thump(m("everyteam", "each") + 0.1 + k * 0.12, 0.25, 58, 0.8)
 for w in ("smiling", "helping", "waiting"):                                           # ...then hide, with a slow pulse each
     thump(m("everyteam", w) + 0.2, 0.3, 52, 0.9)
@@ -202,8 +204,8 @@ crack(f + 1.1, 0.4)
 hiss(f + 0.9, 2.0, 0.2)
 thump(f + 1.0, 0.7, 42, 2.0)
 b = line("begin")
-for k in range(7):
-    rush(b - 0.1 + k * 0.1, 1.8, 0.2, pan=(k - 3) / 4)                                # the banners rise
+for k in range(TEAMS):
+    rush(b - 0.1 + k * 0.1, 1.8, 0.2, pan=(k - (TEAMS - 1) / 2) / 4)                  # the banners rise
 d = cues["lines"]["begin"]["dur"]
 crack(b + d - 0.4, 0.5)                                                               # the cut to black, as "Begin." ends
 tt0 = b + d + 0.5                                                                    # the title strikes in the silence after it
@@ -213,7 +215,7 @@ for k, fq in enumerate((110.0, 164.8, 220.0, 329.6, 440.0, 659.3)):
 pad([110, 165, 220, 330], tt0 + 1.0, 8, 0.8, 2.5)                                     # sunrise
 
 # ---------------------------------------------------------------- the voice, and the mix
-voice = np.load("/tmp/s3/voice.npy")
+voice = np.load("/tmp/s3/voice.npy" if TEAMS == 7 else "/tmp/s3-8/voice.npy")
 v = np.zeros(N)
 v[: min(N, len(voice))] = voice[:N]
 music = np.stack([L, R], axis=1)
@@ -227,11 +229,11 @@ out = music * 0.6 + np.stack([v, v], axis=1) * 0.95
 out *= np.minimum(np.arange(N) / (SR * 0.5), 1)[:, None] * np.minimum((N - np.arange(N)) / (SR * 2.0), 1)[:, None]
 out /= max(np.max(np.abs(out)), 1e-6) / 0.9
 os.makedirs("public/story3", exist_ok=True)
-wav = "/tmp/s3/film.wav"
+wav = "/tmp/s3/film.wav" if TEAMS == 7 else "/tmp/s3-8/film.wav"
 with wave.open(wav, "wb") as w:
     w.setnchannels(2)
     w.setsampwidth(2)
     w.setframerate(SR)
     w.writeframes((out * 32767).astype(np.int16).tobytes())
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-b:a", "192k", "public/story3/film.mp3"], check=True)
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-b:a", "192k", "public/story3/film.mp3" if TEAMS == 7 else "public/story3/film8.mp3"], check=True)
 print("wrote public/story3/film.mp3", round(TOTAL, 1), "s")

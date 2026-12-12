@@ -1,6 +1,6 @@
 import { Banner, DarkMark, Pensieve, SnapeProfile } from './art'
-import { At, Fades, Mist, Room, at, dur, goldText, mk, sceneSeconds } from './common'
-import { VESSELS, ease, easeIn, easeOut, lerp, seg, window4 } from '../story/helpers'
+import { At, Fades, Mist, ROMAN, Room, TEAMS, TEAM_COLORS, at, dur, goldText, mk, sceneSeconds, teamX } from './common'
+import { ease, easeIn, easeOut, lerp, seg, window4 } from '../story/helpers'
 
 /**
  * Scene 5, "The Final Warning". Snape, in silhouette, lit by the silver of his own memory. On "if you fail"
@@ -45,9 +45,9 @@ export function Scene5({ t }: { t: number }) {
         <div className="absolute inset-0" style={{ opacity: lightIn * (1 - dim * 0.6), background: 'radial-gradient(ellipse 30em 36em at 36% 62%, rgba(190,210,255,0.22), transparent 70%)' }} />
 
         {/* the seven teams, ghosted in the background while he says "choose wisely" */}
-        {VESSELS.map((v, k) => (
-          <At key={v.name} x={12 + (k - 3) * 7.4} y={-5 + Math.abs(k - 3) * 0.6} style={{ opacity: ghosts * 0.5 }}>
-            <Banner color={v.color} label={['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][k]} style={{ width: '4.6em', height: 'auto', display: 'block' }} />
+        {TEAM_COLORS.slice(0, TEAMS).map((color, k) => (
+          <At key={color} x={12 + (k - (TEAMS - 1) / 2) * (TEAMS === 8 ? 6.6 : 7.4)} y={-5 + Math.abs(k - (TEAMS - 1) / 2) * 0.6} style={{ opacity: ghosts * 0.5 }}>
+            <Banner color={color} label={ROMAN[k]} style={{ width: '4.6em', height: 'auto', display: 'block' }} />
           </At>
         ))}
 
@@ -74,12 +74,12 @@ export function Scene5({ t }: { t: number }) {
         </svg>
 
         {/* "Begin.": the seven banners rise out of the dark and leave */}
-        {VESSELS.map((v, k) => {
+        {TEAM_COLORS.slice(0, TEAMS).map((color, k) => {
           const r = rise(k)
           if (r <= 0.001) return null
           return (
-            <At key={v.name} x={(k - 3) * 10.4} y={lerp(30, -34, r)} style={{ opacity: Math.min(1, r * 6) }}>
-              <Banner color={v.color} label={['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][k]} style={{ width: '7.4em', height: 'auto', display: 'block' }} />
+            <At key={color} x={teamX(k)} y={lerp(30, -34, r)} style={{ opacity: Math.min(1, r * 6) }}>
+              <Banner color={color} label={ROMAN[k]} style={{ width: '7.4em', height: 'auto', display: 'block' }} />
             </At>
           )
         })}

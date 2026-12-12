@@ -1,6 +1,7 @@
 import { RichText } from '../../components/RichText'
 import { Badge, Button, Card, ParchmentPanel, cx } from '../../components/ui'
 import { CheckIcon, ChevronIcon, ExternalIcon, ImageIcon, LockIcon, PinIcon, SkullIcon, TextIcon, UnlockIcon } from '../../components/icons'
+import { formatSigned } from '../../lib/points'
 import type { EventSettings, PlayerHint, PlayerLocation, PlayerPower } from '../../lib/types'
 import { WaitChip } from './WaitChip'
 
@@ -24,7 +25,7 @@ function StatusMark({ loc }: { loc: PlayerLocation }) {
   if (loc.status === 'completed') {
     return (
       <Badge tone="green">
-        <CheckIcon width={12} height={12} /> Done{loc.points_awarded ? ` +${loc.points_awarded}` : ''}
+        <CheckIcon width={12} height={12} /> Done{loc.points_awarded ? ` ${formatSigned(loc.points_awarded)}` : ''}
       </Badge>
     )
   }
@@ -57,8 +58,10 @@ function StatusMark({ loc }: { loc: PlayerLocation }) {
 /** A lean row, "Clue 3" and a small status mark. Tapping it opens the clue, hints and controls. */
 export function ClueCard({ loc, powers, settings, startDisabled, busy, open, onToggle, onGo, onHint, onEarlyUnlock, onSkipUnlock }: Props) {
   const earlyUnlock = powers.find((p) => p.key === 'early_unlock')
-  const canEarly = loc.allow_power_unlock && (earlyUnlock?.uses_left ?? 0) > 0
-  const canSkip = loc.allow_skip_unlock && loc.skip_count > 0
+  // a clue the control room holds back can be opened by nothing else: no power, no skipping
+  const held = loc.open_rule === 'admin'
+  const canEarly = !held && loc.allow_power_unlock && (earlyUnlock?.uses_left ?? 0) > 0
+  const canSkip = !held && loc.allow_skip_unlock && loc.skip_count > 0
   const done = loc.access === 'done'
   const locked = loc.access === 'locked'
   // a challenge the team skipped itself: nothing of it is ever sent again
@@ -105,8 +108,13 @@ export function ClueCard({ loc, powers, settings, startDisabled, busy, open, onT
       ) : locked ? (
         <div className="space-y-3">
           <p className="font-serif text-lg italic text-parch-300">
-            This clue is sealed. It opens once every earlier clue in this cluster is finished.
+            {held
+              ? 'This clue will be opened by the control room.'
+              : loc.open_rule === 'clue'
+                ? `This clue is sealed. It opens when ${loc.open_after_label ?? 'an earlier clue'} is finished.`
+                : 'This clue is sealed. It opens once every earlier clue in this cluster is finished.'}
           </p>
+          {held && <p className="text-xs text-parch-500">Wait for the organisers' word. Powers and skipping cannot open it.</p>}
           {(canEarly || canSkip) && (
             <div className="flex flex-col gap-2 sm:flex-row">
               {canEarly && (
@@ -125,8 +133,10 @@ export function ClueCard({ loc, powers, settings, startDisabled, busy, open, onT
                   loading={busy === `skip:${loc.id}`}
                   onClick={() => onSkipUnlock(loc)}
                 >
-                  Skip {loc.skip_count} earlier {loc.skip_count === 1 ? 'clue' : 'clues'} · −
-                  {loc.skip_count * settings.skip_penalty} pts
+                  {loc.open_rule === 'clue'
+                    ? `Skip ${loc.open_after_label ?? 'the earlier clue'}`
+                    : `Skip ${loc.skip_count} earlier ${loc.skip_count === 1 ? 'clue' : 'clues'}`}{' '}
+                  · −{loc.skip_count * settings.skip_penalty} pts
                 </Button>
               )}
             </div>

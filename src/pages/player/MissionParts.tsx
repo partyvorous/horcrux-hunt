@@ -17,7 +17,16 @@ function missionLength(m: NonNullable<ActiveAttempt['mission']>): number {
 }
 
 /** The clock of a timed mission: reading, then the mission itself, then a quiet "time is up". */
-export function MissionClockCard({ clock }: { clock: MissionClock }) {
+export function MissionClockCard({
+  clock,
+  onFinishReading,
+  finishing = false,
+}: {
+  clock: MissionClock
+  /** while reading: the team has read the mission and starts the mission clock now */
+  onFinishReading?: () => void
+  finishing?: boolean
+}) {
   if (clock.phase === 'unstarted') return null
 
   if (clock.phase === 'over') {
@@ -67,6 +76,16 @@ export function MissionClockCard({ clock }: { clock: MissionClock }) {
       <p className="text-xs text-parch-500">
         {reading ? 'Your mission time starts when this reaches zero.' : 'The volunteer closes the stage when you are done.'}
       </p>
+      {reading && onFinishReading && (
+        <div className="space-y-1 pt-1">
+          <Button variant="secondary" className="w-full" loading={finishing} onClick={onFinishReading}>
+            Mark as read · start the mission
+          </Button>
+          <p className="text-[11px] text-parch-500">
+            You need not wait for the reading time to end. When your whole team has read it, start the mission now.
+          </p>
+        </div>
+      )}
     </div>
   )
 }
@@ -183,12 +202,18 @@ export function ServingPanel({
   revealedLocal,
   revealing,
   onReveal,
+  onFinishReading,
+  finishing = false,
 }: {
   active: ActiveAttempt
   /** untimed missions: this device has revealed the mission */
   revealedLocal: boolean
   revealing: boolean
   onReveal: () => void
+  /** a timed mission: end the reading time early ("Mark as read") */
+  onFinishReading?: () => void
+  /** the request to end the reading time is running */
+  finishing?: boolean
 }) {
   const mission = active.mission
   const timed = Boolean(mission?.timed)
@@ -246,7 +271,7 @@ export function ServingPanel({
 
   return (
     <div className="space-y-3">
-      {timed && <MissionClockCard clock={clock} />}
+      {timed && <MissionClockCard clock={clock} onFinishReading={onFinishReading} finishing={finishing} />}
       <h3 className="font-display text-xl text-gold-300">{mission.title}</h3>
       {staged ? (
         <StagedMission mission={mission} />
